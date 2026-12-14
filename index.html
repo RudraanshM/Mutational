@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Mutational</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 html,body{height:100%;overflow:hidden;background:#000;color:#f1f5f9;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
@@ -19,6 +20,7 @@ html,body{height:100%;overflow:hidden;background:#000;color:#f1f5f9;touch-action
 .btn.purple{background:linear-gradient(180deg,#a855f7,#7e22ce);border-color:#d8b4fe}
 .btn.gold{background:linear-gradient(180deg,#facc15,#ca8a04);border-color:#fef08a;color:#1c1917}
 .btn:disabled{opacity:.45;cursor:not-allowed;filter:grayscale(.6)}
+.pbtn{padding:5px 7px;font-size:10px;letter-spacing:.3px}
 
 .hud{position:fixed;pointer-events:none;z-index:5}
 #hud-left{top:14px;left:14px;display:flex;flex-direction:column;gap:10px;width:min(310px,calc(100vw - 28px))}
@@ -55,6 +57,23 @@ html,body{height:100%;overflow:hidden;background:#000;color:#f1f5f9;touch-action
 .sel-actions{display:flex;gap:8px;flex-wrap:wrap}
 .muted{color:#64748b}
 
+.mp-panel{display:none;flex-direction:column;gap:8px;padding:12px;pointer-events:auto;width:min(320px,calc(100vw - 28px))}
+.mp-panel.open{display:flex}
+#playerList{display:flex;flex-direction:column;gap:5px;max-height:40vh;overflow-y:auto}
+.prow{display:flex;align-items:center;gap:6px;padding:6px 8px;background:rgba(2,6,23,.5);border-radius:8px;font-size:12px}
+.pdot{width:10px;height:10px;border-radius:50%;flex:0 0 10px}
+.pname{flex:1;font-weight:700;color:#e2e8f0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#chatLog{height:170px;overflow-y:auto;font-size:12px;display:flex;flex-direction:column;gap:3px;background:rgba(2,6,23,.5);border-radius:8px;padding:6px;word-break:break-word}
+#chatLog .sys{color:#fde68a;font-style:italic}
+#chatLog b{color:#a5f3fc}
+#chatLog .me b{color:#7dd3fc}
+.chat-in{display:flex;gap:6px}
+
+.txt{background:#0f172a;color:#f1f5f9;border:1px solid #334155;border-radius:8px;padding:8px 10px;font-size:13px;min-width:0}
+#mpCodeShow{font-size:26px;letter-spacing:6px;color:#fde68a;font-weight:900}
+.mp-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#mpStatus{font-size:12px;line-height:1.4;min-height:16px}
+
 #prompt{position:fixed;bottom:28px;left:50%;transform:translateX(-50%);padding:12px 26px;border-radius:30px;font-size:15px;font-weight:700;color:#fde68a;letter-spacing:.8px;display:none;pointer-events:none;text-align:center;z-index:6;border:1px solid rgba(253,230,138,.5);max-width:92vw}
 #toast{position:fixed;top:14px;left:50%;transform:translate(-50%,-12px);padding:10px 18px;font-size:13px;font-weight:700;letter-spacing:.5px;opacity:0;transition:all .3s;pointer-events:none;z-index:30;border:1px solid #38bdf8;max-width:90vw;text-align:center}
 #toast.show{opacity:1;transform:translate(-50%,0)}
@@ -64,6 +83,8 @@ html,body{height:100%;overflow:hidden;background:#000;color:#f1f5f9;touch-action
 #tutTitle{font-size:11px;letter-spacing:2px;color:#fde68a;font-weight:800;text-transform:uppercase}
 #tutText{font-size:14px;line-height:1.5;color:#f1f5f9;margin-top:8px}
 #tutBtns{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+
+#tradeReq{position:fixed;top:96px;left:50%;transform:translateX(-50%);z-index:36;padding:12px 14px;display:none;flex-direction:column;gap:8px;width:min(340px,92vw);pointer-events:auto}
 
 #controls{position:fixed;bottom:18px;left:18px;padding:10px 14px;font-size:11px;line-height:1.7;color:#cbd5e1;z-index:4;pointer-events:none}
 
@@ -75,7 +96,6 @@ html,body{height:100%;overflow:hidden;background:#000;color:#f1f5f9;touch-action
 body.touch #joy,body.touch #touchBtns{display:flex}
 body.touch #controls{display:none}
 
-/* Mobile / tablet layout */
 body.touch #joy{width:150px;height:150px;left:14px;bottom:14px;background:rgba(15,23,42,.45)}
 body.touch #joyKnob{width:66px;height:66px}
 body.touch #touchBtns{right:14px;bottom:14px;gap:10px}
@@ -94,7 +114,7 @@ body.touch .label{font-size:9px;letter-spacing:1px}
 body.touch #hud-right{top:10px;right:10px;align-items:flex-end}
 body.touch .toolbar{gap:6px}
 body.touch .toolbar .btn{padding:8px 10px;font-size:10px}
-body.touch #backpack{position:fixed;left:8px;right:8px;bottom:8px;top:auto;width:auto;max-height:50vh;padding:12px;z-index:15}
+body.touch #backpack,body.touch #players,body.touch #chatPanel{position:fixed;left:8px;right:8px;bottom:8px;top:auto;width:auto;max-height:50vh;padding:12px;z-index:15}
 body.touch.bp-open #joy,body.touch.bp-open #touchBtns{display:none}
 body.touch #prompt{bottom:178px;font-size:13px;padding:10px 18px;max-width:72vw;white-space:normal}
 body.touch #tut{top:auto;bottom:236px;width:min(420px,94vw)}
@@ -105,13 +125,19 @@ body.touch #climbHud{font-size:11px;padding:8px 14px;top:auto;bottom:120px}
 
 .modal{position:fixed;inset:0;background:rgba(2,6,23,.6);display:none;align-items:center;justify-content:center;z-index:20}
 .modal.open{display:flex}
-.modal-box{width:min(380px,92vw);padding:18px;display:flex;flex-direction:column;gap:14px;pointer-events:auto}
+.modal-box{width:min(380px,92vw);padding:18px;display:flex;flex-direction:column;gap:14px;pointer-events:auto;max-height:90vh;overflow-y:auto}
 .modal-box label{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#cbd5e1;gap:10px}
 .swatches{display:flex;flex-wrap:wrap;gap:8px}
 .swatch{width:34px;height:34px;border-radius:8px;border:2px solid rgba(255,255,255,.25);cursor:pointer}
 .swatch:hover{transform:scale(1.08)}
 input[type=color]{width:56px;height:34px;border:none;background:none;cursor:pointer}
 input[type=range]{width:160px}
+
+.trade-cols{display:flex;gap:10px;min-height:0}
+.trade-col{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0;background:rgba(2,6,23,.5);border-radius:10px;padding:8px}
+.trade-col input[type=number]{width:140px}
+.trade-list{overflow-y:auto;max-height:40vh;display:flex;flex-direction:column;gap:4px}
+.trade-item{display:flex;gap:6px;align-items:center;font-size:12px;padding:4px 6px;background:#0f172a;border-radius:6px;cursor:pointer;color:#e2e8f0}
 
 #wt{position:fixed;inset:0;z-index:50;pointer-events:none;display:none;flex-direction:column;align-items:center;justify-content:center;opacity:0;background:radial-gradient(circle,rgba(168,85,247,.6),rgba(15,5,30,.97) 72%)}
 #wt.zone{background:radial-gradient(circle,#1c1917,#07060a 75%)}
@@ -157,6 +183,8 @@ input[type=range]{width:160px}
 <div class="hud" id="hud-right">
   <div class="toolbar">
     <button class="btn" id="btnBackpack">BACKPACK</button>
+    <button class="btn" id="btnPlayers" style="display:none">PLAYERS</button>
+    <button class="btn" id="btnChat" style="display:none">CHAT</button>
     <button class="btn purple" id="rebirthBtn">REBIRTH</button>
     <button class="btn" id="btnSettings">SETTINGS</button>
   </div>
@@ -166,12 +194,24 @@ input[type=range]{width:160px}
     <div class="sel" id="selInfo"></div>
     <div class="sel-actions" id="selActions"></div>
   </div>
+  <div class="panel mp-panel" id="players">
+    <div class="bp-head"><span>PLAYERS</span><span class="muted" style="font-size:10px">GIFT · TRADE</span></div>
+    <div id="playerList"></div>
+  </div>
+  <div class="panel mp-panel" id="chatPanel">
+    <div class="bp-head"><span>LOBBY CHAT</span></div>
+    <div id="chatLog"></div>
+    <div class="chat-in">
+      <input class="txt" id="chatIn" maxlength="140" placeholder="Say something…" style="flex:1">
+      <button class="btn" id="chatSend">SEND</button>
+    </div>
+  </div>
 </div>
 
 <div id="controls" class="panel">
   <strong>CONTROLS</strong><br>
   WASD move · SPACE jump · ← → rotate camera<br>
-  F or CLICK interact · Drag to rotate view · J cheat (+1Qa)
+  F or CLICK interact · Drag to rotate view
 </div>
 
 <div id="tut" class="panel">
@@ -180,6 +220,14 @@ input[type=range]{width:160px}
   <div id="tutBtns">
     <button class="btn" id="tutSkip">SKIP</button>
     <button class="btn primary" id="tutNext">NEXT</button>
+  </div>
+</div>
+
+<div id="tradeReq" class="panel">
+  <div id="trReqText" class="sel"></div>
+  <div class="sel-actions">
+    <button class="btn gold" id="trReqYes">ACCEPT</button>
+    <button class="btn danger" id="trReqNo">DECLINE</button>
   </div>
 </div>
 
@@ -200,8 +248,53 @@ input[type=range]{width:160px}
     <div class="swatches" id="swatches"></div>
     <button class="btn" id="skyDefault">USE WORLD DEFAULT SKY</button>
     <label>Camera sensitivity <input type="range" id="sens" min="0.3" max="2.5" step="0.1"></label>
+
+    <div class="bp-head"><span>MULTIPLAYER</span></div>
+    <label>Multiplayer <input type="checkbox" id="mpOn"></label>
+    <div id="mpBody" style="display:none;flex-direction:column;gap:10px">
+      <label>Your name <input class="txt" id="mpName" maxlength="16" style="width:160px"></label>
+      <div id="mpIdle" style="display:flex;flex-direction:column;gap:8px">
+        <button class="btn gold" id="mpCreate">CREATE LOBBY</button>
+        <div class="mp-row">
+          <input class="txt" id="mpCode" maxlength="8" placeholder="LOBBY CODE" style="width:150px;text-transform:uppercase;letter-spacing:3px">
+          <button class="btn" id="mpJoin">JOIN</button>
+        </div>
+      </div>
+      <div id="mpLive" style="display:none;flex-direction:column;gap:8px">
+        <div class="label">Lobby code</div>
+        <div id="mpCodeShow"></div>
+        <div class="mp-row">
+          <button class="btn" id="mpCopy">COPY INVITE LINK</button>
+          <button class="btn danger" id="mpLeave">LEAVE LOBBY</button>
+        </div>
+      </div>
+      <div id="mpStatus" class="muted"></div>
+    </div>
+
     <button class="btn" id="tutReplay">REPLAY MAIN TUTORIAL</button>
     <button class="btn danger" id="resetBtn">RESET SAVE DATA</button>
+  </div>
+</div>
+
+<div class="modal" id="tradeModal">
+  <div class="panel modal-box" style="width:min(720px,94vw)">
+    <div class="bp-head"><span id="trTitle">TRADE</span><button class="btn" id="trClose">CANCEL</button></div>
+    <div class="trade-cols">
+      <div class="trade-col">
+        <div class="label">Your offer (tap to select)</div>
+        <div class="trade-list" id="trMine"></div>
+        <label>Cash <input class="txt" type="number" id="trCash" min="0" step="1"></label>
+      </div>
+      <div class="trade-col">
+        <div class="label">Their offer</div>
+        <div class="trade-list" id="trTheirs"></div>
+        <div id="trTheirCash" class="rate"></div>
+      </div>
+    </div>
+    <div class="muted" id="trStatus" style="font-size:12px;line-height:1.4"></div>
+    <div class="sel-actions">
+      <button class="btn gold" id="trAccept">ACCEPT TRADE</button>
+    </div>
   </div>
 </div>
 
@@ -223,7 +316,6 @@ const ECON = {
   rebirthMultCap: 15,
   maxInventory: 100,
   sellRatio: 0.35,
-  cheatCash: 1e15,
   startMoney: { 1: 100, 2: 50, 3: 50 },
   machineCost: 1e12,
   machineSeconds: 60,
@@ -237,12 +329,11 @@ const SETTINGS_KEY = 'mutational_settings_v1';
 const TUT_KEY = 'mutational_tutorial_v1';
 const PLAYER_SPEED = 13;
 const GRAVITY = -32, JUMP_FORCE = 12;
-const WORLD_BOUND = 90;            // invisible world edge (surface)
+const WORLD_BOUND = 90;
 
 const PORTAL_POS = { x: 0, z: 42 };
 const LAB_POS = { x: 19, z: 18 };
 const CLEAN_POS = { x: 31, z: 20 };
-const UPGRADE_POS = { x: -18, z: 20 };
 const SELL_POS = { x: -30, z: 8 };
 const GYM_POS = { x: -25, z: -25 };
 const SHAPE_STORE_POS = { x: -5, z: -47 };
@@ -253,6 +344,11 @@ const UG_SPAWN = { x: UG_X, z: 74 };
 const UG_EXIT = { x: UG_X, z: 80 };
 const UG_PED = { x: UG_X, z: -70 };
 
+// Base plots: plot 0 is the home base; plots 1-7 are for other lobby players.
+const BASE_CENTERS = [[0, 20], [-60, 20], [60, 20], [-60, 60], [0, 65], [60, 60], [-60, -10], [60, -60]];
+const MP = { maxPlayers: 8, prefix: 'mutational-', posEvery: 0.1, baseEvery: 0.25 };
+const PALETTE = [0x38bdf8, 0xf472b6, 0x34d399, 0xfacc15, 0xa855f7, 0xf97316, 0xef4444, 0xe2e8f0];
+
 const BASE_UPGRADES = [
   { slots: 4,  cost: 0,     label: 'Starter Plot (2x2)' },
   { slots: 9,  cost: 500,   label: 'Medium Base (3x3)' },
@@ -261,7 +357,7 @@ const BASE_UPGRADES = [
 ];
 const MAX_REBIRTHS = Math.ceil((ECON.rebirthMultCap - 1) / ECON.rebirthMultPerLevel);
 
-// Blocked rectangles [minX, maxX, minZ, maxZ] for facilities (no scenery, dunes or critters here)
+// Blocked rectangles [minX, maxX, minZ, maxZ] for facilities (no scenery here)
 const BLOCKS = [
   [-38, 28, -63, -31],
   [12, 64, -38, -12],
@@ -274,6 +370,7 @@ const BLOCKS = [
   [-6, 6, 36, 50],
   [-50, -38, -54, -42],
   [-4, 4, 0, 12],
+  ...BASE_CENTERS.slice(1).map(([x, z]) => [x - 20, x + 14, z - 14, z + 14]),
 ];
 const blocked = (x, z, m = 0) => BLOCKS.some(([a, b, c, d]) => x > a - m && x < b + m && z > c - m && z < d + m);
 
@@ -600,10 +697,12 @@ function rollMutation() {
 // =====================================================================
 // SETTINGS & TUTORIAL PROGRESS
 // =====================================================================
-let SETTINGS = Object.assign({ sky: null, sens: 1 }, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'));
+let SETTINGS = Object.assign({ sky: null, sens: 1, mp: false, name: '' }, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'));
 function saveSettings() { localStorage.setItem(SETTINGS_KEY, JSON.stringify(SETTINGS)); }
 let tutSeen = JSON.parse(localStorage.getItem(TUT_KEY) || '{}');
 function saveTutSeen() { localStorage.setItem(TUT_KEY, JSON.stringify(tutSeen)); }
+const sanitizeName = s => (String(s || '').replace(/[<>]/g, '').trim().slice(0, 16)) || 'Player';
+let myName = sanitizeName(SETTINGS.name || ('Player' + (100 + Math.floor(Math.random() * 900))));
 
 // =====================================================================
 // STATE
@@ -647,8 +746,21 @@ function saveState() {
 // Shape shop: 9 columns; Dumbbell shop: 8 columns
 const storePos = i => ({ x: -18.6 + (i % 9) * 3.4, z: -52 + Math.floor(i / 9) * 3.4 });
 const dbPos = i => ({ x: 14 + (i % 8) * 4.2, z: -34 + Math.floor(i / 8) * 4.2 });
-const slotPos = [];
-for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) slotPos.push({ x: -10 + c * 5, z: 10 + r * 5 });
+// Base slot i (0-24) of a plot, and the upgrade pedestal of a plot
+const slotWorld = (spot, i) => { const c = BASE_CENTERS[spot]; return { x: c[0] - 10 + (i % 5) * 5, z: c[1] - 10 + Math.floor(i / 5) * 5 }; };
+const upgradeSpot = spot => ({ x: BASE_CENTERS[spot][0] - 18, z: BASE_CENTERS[spot][1] });
+
+// ---------- MULTIPLAYER STATE ----------
+let mySpot = 0;                       // which base plot belongs to this player in the current session
+const net = {
+  peer: null, isHost: false, code: null, myId: null, hostConn: null,
+  conns: new Map(), roster: new Map(), live: false, welcomed: false, joinTimer: null,
+  posT: 0, lastBase: 0, baseDirty: false,
+};
+const remotes = new Map();            // peerId -> remote player record
+const plots = [];                     // base plot objects, one per BASE_CENTERS entry
+let trade = null;                     // active trade session
+let pendingReq = null;                // incoming trade request not yet answered
 
 // =====================================================================
 // THREE SETUP
@@ -676,17 +788,16 @@ scene.add(sun);
 // World object refs
 const storeDisplays = [];
 const dbDisplays = [];
-const slotMeshes = [];
-const slotShapeMeshes = Array(25).fill(null);
 let gymShapeMesh = null, gymDbMesh = null;
 let labM = null, cleanM = null;
 let portal = null, portalPlane = null, frameMat = null;
 const orbMeshes = [];
-let upgradePedestal = null;
 let ladderMesh = null;
 let climbGroup = null;
 const ugAnim = [];        // underground animation callbacks: fn(now)
 const critters = [];      // small wandering creatures on the surface
+const remoteGroup = new THREE.Group();   // other players' avatars
+scene.add(remoteGroup);
 
 // =====================================================================
 // WORLD ART
@@ -755,12 +866,12 @@ function makePuff(x, y, z, s) {
   g.position.set(x, y, z);
   return g;
 }
-function lamp(x, z) {
+function lamp(x, z, parent = scene) {
   const g = new THREE.Group();
   g.add(mk(new THREE.CylinderGeometry(0.08, 0.1, 3.2, 8), mat(0x1f2937, { metalness: 0.6, roughness: 0.4 }), 0, 1.6, 0));
   g.add(mk(new THREE.SphereGeometry(0.32, 12, 10), glow(0xfef08a, 1.2), 0, 3.35, 0));
   g.position.set(x, 0.2, z);
-  scene.add(g);
+  parent.add(g);
 }
 function addFloor(x, z, w, d, color) {
   scene.add(mk(new THREE.BoxGeometry(w, 0.2, d), mat(color, { roughness: 0.85 }), x, 0.1, z));
@@ -974,30 +1085,43 @@ function buildPortal() {
   scene.add(portal);
 }
 
-function buildBase() {
-  const floorCol = [0x1e293b, 0x8b6f47, 0xcbd5e1][S.world - 1];
-  scene.add(mk(new THREE.BoxGeometry(26, 0.1, 26), mat(floorCol, { roughness: 0.8 }), 0, 0.05, 20));
-  const trimMat = mat(0x64748b, { roughness: 0.5, metalness: 0.3 });
-  scene.add(mk(new THREE.BoxGeometry(26.6, 0.25, 0.4), trimMat, 0, 0.2, 6.8));
-  scene.add(mk(new THREE.BoxGeometry(26.6, 0.25, 0.4), trimMat, 0, 0.2, 33.2));
-  scene.add(mk(new THREE.BoxGeometry(0.4, 0.25, 26.6), trimMat, -13.2, 0.2, 20));
-  scene.add(mk(new THREE.BoxGeometry(0.4, 0.25, 26.6), trimMat, 13.2, 0.2, 20));
-  [[-13, 7], [13, 7], [-13, 33], [13, 33]].forEach(([x, z]) => lamp(x, z));
-  slotPos.forEach(p => {
-    const m = mk(new THREE.BoxGeometry(4, 0.15, 4), mat(0x334155, { roughness: 0.4 }), p.x, 0.12, p.z);
-    scene.add(m);
-    slotMeshes.push(m);
+// One base plot per player slot. Plot 0 is the home base; the others are shown in multiplayer.
+function buildPlots() {
+  plots.length = 0;
+  BASE_CENTERS.forEach(([cx, cz], spot) => {
+    const g = new THREE.Group();
+    g.userData.plot = true;
+    const floorCol = [0x1e293b, 0x8b6f47, 0xcbd5e1][S.world - 1];
+    g.add(mk(new THREE.BoxGeometry(26, 0.1, 26), mat(floorCol, { roughness: 0.8 }), cx, 0.05, cz));
+    const trimMat = mat(0x64748b, { roughness: 0.5, metalness: 0.3 });
+    g.add(mk(new THREE.BoxGeometry(26.6, 0.25, 0.4), trimMat, cx, 0.2, cz - 13.2));
+    g.add(mk(new THREE.BoxGeometry(26.6, 0.25, 0.4), trimMat, cx, 0.2, cz + 13.2));
+    g.add(mk(new THREE.BoxGeometry(0.4, 0.25, 26.6), trimMat, cx - 13.2, 0.2, cz));
+    g.add(mk(new THREE.BoxGeometry(0.4, 0.25, 26.6), trimMat, cx + 13.2, 0.2, cz));
+    [[-13, -13], [13, -13], [-13, 13], [13, 13]].forEach(([dx, dz]) => lamp(cx + dx, cz + dz, g));
+    const tiles = [];
+    for (let i = 0; i < 25; i++) {
+      const sp = slotWorld(spot, i);
+      const m = mk(new THREE.BoxGeometry(4, 0.15, 4), mat(0x334155, { roughness: 0.4 }), sp.x, 0.12, sp.z);
+      g.add(m);
+      tiles.push(m);
+    }
+    const up = upgradeSpot(spot);
+    const pedestal = mk(new THREE.CylinderGeometry(2, 2.2, 0.5, 32), glow(0xeab308, 0.5), up.x, 0.25, up.z);
+    g.add(pedestal);
+    g.add(mk(new THREE.CylinderGeometry(0.15, 0.15, 2.6, 8), mat(0x78350f, { metalness: 0.4 }), up.x, 1.8, up.z));
+    const upSign = signPlane(signTex('BASE UPGRADE', { bg: '#422006', fg: '#fde68a', accent: '#facc15' }), 4.4, 1.1);
+    upSign.position.set(up.x, 3.4, up.z + 0.2);
+    g.add(upSign);
+    const nameSign = signPlane(signTex('OPEN PLOT', { bg: '#0f172a', fg: '#e2e8f0', accent: '#38bdf8' }), 5, 1.25);
+    nameSign.position.set(cx, 2.4, cz - 13.6);
+    g.add(nameSign);
+    g.visible = spot === 0;
+    scene.add(g);
+    plots.push({ spot, group: g, tiles, shapes: Array(25).fill(null), pedestal, nameSign, sig: null, label: null });
   });
-
-  upgradePedestal = mk(new THREE.CylinderGeometry(2, 2.2, 0.5, 32), glow(0xeab308, 0.5), UPGRADE_POS.x, 0.25, UPGRADE_POS.z);
-  scene.add(upgradePedestal);
-  scene.add(mk(new THREE.CylinderGeometry(0.15, 0.15, 2.6, 8), mat(0x78350f, { metalness: 0.4 }), UPGRADE_POS.x, 1.8, UPGRADE_POS.z));
-  const up = signPlane(signTex('BASE UPGRADE', { bg: '#422006', fg: '#fde68a', accent: '#facc15' }), 4.4, 1.1);
-  up.position.set(UPGRADE_POS.x, 3.4, UPGRADE_POS.z + 0.2);
-  scene.add(up);
 }
 
-// Stairs on the surface (World 2)
 function buildStairs() {
   const p = STAIR_POS;
   scene.add(mk(new THREE.BoxGeometry(5, 0.2, 5), mat(0x0a0a0a, { roughness: 1 }), p.x, 0.1, p.z));
@@ -1012,7 +1136,6 @@ function buildStairs() {
   scene.add(sign);
 }
 
-// Underground shop: a long teal-and-amber vault far away (x = 500)
 function buildUnderground() {
   const X = UG_X;
   const floorM = mat(0x0f0d14, { roughness: 0.3, metalness: 0.5 });
@@ -1170,6 +1293,7 @@ function refreshLadder() {
 
 // ---------- CRITTERS (small wandering creatures) ----------
 const CRITTER_KINDS = { 1: ['rabbit', 'bird', 'butterfly'], 2: ['lizard', 'beetle', 'bird'], 3: ['bird', 'butterfly', 'sparkle'] };
+let critterTimer = 3;
 function makeCritter(kind) {
   const g = new THREE.Group();
   const c = { kind, g, vx: 0, vz: 0, life: 15 + Math.random() * 10, turn: 0, idle: false, hop: false, flying: false, baseY: 0, ph: Math.random() * 6, speed: 1.5, wings: null };
@@ -1319,7 +1443,7 @@ function buildWorld() {
   buildShapeStore();
   buildDumbbellStore();
   buildGym();
-  buildBase();
+  buildPlots();
   buildSellStall();
   buildMachines();
   if (w === 1) buildPortal();
@@ -1335,14 +1459,12 @@ function buildWorld() {
 }
 
 function clearWorld() {
-  const keep = new Set([player, sun]);
+  const keep = new Set([player, sun, remoteGroup]);
   scene.children.slice().forEach(c => {
     if (!keep.has(c) && !c.isLight) scene.remove(c);
   });
   storeDisplays.length = 0;
   dbDisplays.length = 0;
-  slotMeshes.length = 0;
-  slotShapeMeshes.fill(null);
   orbMeshes.length = 0;
   gymShapeMesh = null;
   gymDbMesh = null;
@@ -1351,14 +1473,14 @@ function clearWorld() {
   portal = null;
   portalPlane = null;
   frameMat = null;
-  upgradePedestal = null;
   ladderMesh = null;
   climbGroup = null;
   ugAnim.length = 0;
   critters.length = 0;
+  plots.length = 0;
 }
 
-// Dumbbell builder
+// ---------- DUMBBELL BUILDER ----------
 function makeHead(type, m, glowMat) {
   const g = new THREE.Group();
   const A = (geo, mt, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
@@ -1496,24 +1618,6 @@ player.add(handShapeHolder);
 // =====================================================================
 // REFRESH FUNCTIONS
 // =====================================================================
-function refreshBase() {
-  S.baseSlots.forEach((it, i) => {
-    if (slotShapeMeshes[i]) { scene.remove(slotShapeMeshes[i]); slotShapeMeshes[i] = null; }
-    if (it) {
-      const m = shapeMesh(it);
-      m.position.set(slotPos[i].x, 0.6 * visScale(it.scale) + 0.2, slotPos[i].z);
-      scene.add(m);
-      slotShapeMeshes[i] = m;
-    }
-  });
-}
-function updateBaseLocks() {
-  const dim = Math.sqrt(BASE_UPGRADES[S.baseLevel - 1].slots);
-  slotPos.forEach((p, i) => {
-    const unlocked = Math.floor(i / 5) < dim && (i % 5) < dim;
-    if (slotMeshes[i]) slotMeshes[i].material.color.setHex(unlocked ? 0x475569 : 0x0f172a);
-  });
-}
 function refreshGym() {
   if (gymShapeMesh) { scene.remove(gymShapeMesh); gymShapeMesh = null; }
   if (S.gymShape) {
@@ -1565,28 +1669,82 @@ function refreshPortal() {
   portalPlane.material.opacity = complete ? 0.55 : 0;
 }
 
+// ---------- BASE PLOTS ----------
+// Data shown on a plot: the local player's own base, or a remote player's base.
+function remoteAt(spot) {
+  for (const r of remotes.values()) if (r.spot === spot) return r;
+  return null;
+}
+function plotData(spot) {
+  if (spot === mySpot) return { level: S.baseLevel, slots: S.baseSlots };
+  const r = remoteAt(spot);
+  return r && r.slots ? { level: r.level, slots: r.slots } : null;
+}
+function refreshPlotSpot(spot) {
+  const p = plots[spot];
+  if (!p) return;
+  const data = plotData(spot);
+  const sig = data ? JSON.stringify(data) : '-';
+  if (sig === p.sig) return;
+  p.sig = sig;
+  p.shapes.forEach(m => { if (m) p.group.remove(m); });
+  p.shapes.fill(null);
+  const dim = data ? Math.sqrt(BASE_UPGRADES[Math.min(data.level, BASE_UPGRADES.length) - 1].slots) : 0;
+  for (let i = 0; i < 25; i++) {
+    const row = Math.floor(i / 5), col = i % 5;
+    const on = !!data && row < dim && col < dim;
+    p.tiles[i].material.color.setHex(on ? 0x475569 : 0x0f172a);
+    if (data && data.slots[i]) {
+      const sp = slotWorld(spot, i);
+      const m = shapeMesh(data.slots[i]);
+      m.position.set(sp.x, 0.6 * visScale(data.slots[i].scale) + 0.2, sp.z);
+      p.group.add(m);
+      p.shapes[i] = m;
+    }
+  }
+}
+function refreshPlotName(spot) {
+  const p = plots[spot];
+  if (!p) return;
+  let text;
+  if (spot === mySpot) text = (mpActive() ? myName.toUpperCase() + ' · ' : '') + 'YOUR BASE';
+  else { const r = remoteAt(spot); text = r ? r.name.toUpperCase() : 'OPEN PLOT'; }
+  if (p.label === text) return;
+  p.label = text;
+  const old = p.nameSign.material.map;
+  p.nameSign.material.map = signTex(text, { bg: '#0f172a', fg: '#e2e8f0', accent: spot === mySpot ? '#facc15' : '#38bdf8' });
+  p.nameSign.material.needsUpdate = true;
+  if (old) old.dispose();
+}
+function refreshAllPlots() {
+  plots.forEach((p, i) => { refreshPlotSpot(i); refreshPlotName(i); });
+}
+
 // Hides surface objects while underground and hides underground objects on the surface
 function applyZoneVisibility() {
   const under = zone === 'under';
   scene.children.forEach(c => {
-    if (c === player || c === sun || c.isLight) return;
+    if (c === player || c === sun || c.isLight || c === remoteGroup) return;
+    if (c.userData.plot) return;
     c.visible = c.userData.ug ? under : !under;
   });
+  plots.forEach(p => { p.group.visible = !under && (p.spot === 0 || mpActive()); });
 }
 
 function refreshAll(save = true) {
   if (selIdx !== null && selIdx >= S.inventory.length) selIdx = null;
-  refreshBase();
+  refreshPlotSpot(mySpot);
+  refreshPlotName(mySpot);
   refreshGym();
   refreshHand();
   refreshHandShape();
   refreshMachines();
   refreshPortal();
   refreshLadder();
-  updateBaseLocks();
   renderInventory();
   updateHud();
   applyZoneVisibility();
+  if (mpActive()) net.baseDirty = true;
   if (save) saveState();
 }
 
@@ -1731,7 +1889,7 @@ function updateInfoPanel() {
   const el = $('selInfo');
   const acts = $('selActions');
   if (selIdx === null || !S.inventory[selIdx]) {
-    el.innerHTML = '<span class="muted">Tap an item to see its details. Sell shapes at the Sell Shop. Mutation Lab unlocks in World 2. Mutation Cleaner unlocks in World 3.</span>';
+    el.innerHTML = '<span class="muted">Tap an item to see its details. Sell shapes at the Sell Shop. Gift or trade with friends from the PLAYERS panel. Mutation Lab unlocks in World 2. Mutation Cleaner unlocks in World 3.</span>';
     acts.innerHTML = '';
     return;
   }
@@ -1832,8 +1990,9 @@ function computeAction() {
     }
     return { type: null, text: 'SELECT A MUTATED SHAPE TO CLEAN' };
   }
-  // Base upgrade
-  if (near(UPGRADE_POS.x, UPGRADE_POS.z, 3)) {
+  // Base upgrade (your own plot)
+  const up = upgradeSpot(mySpot);
+  if (near(up.x, up.z, 3)) {
     if (S.baseLevel < BASE_UPGRADES.length) {
       const nu = BASE_UPGRADES[S.baseLevel];
       return { type: 'UPGRADE_BASE', text: `[${K}] UPGRADE BASE → ${nu.label.toUpperCase()} · $${fmt(nu.cost)}` };
@@ -1842,19 +2001,23 @@ function computeAction() {
   }
   // Portal (World 1)
   if (S.world === 1 && S.portalUnlocked && near(PORTAL_POS.x, PORTAL_POS.z, 5)) {
-    if (S.portalOrbs >= 6) return { type: 'PORTAL_ENTER', text: `[${K}] ENTER WORLD 2 (RESETS ALL PROGRESS)` };
+    if (S.portalOrbs >= 6) {
+      if (mpActive()) return { type: null, text: 'LEAVE THE LOBBY TO ENTER WORLD 2' };
+      return { type: 'PORTAL_ENTER', text: `[${K}] ENTER WORLD 2 (RESETS ALL PROGRESS)` };
+    }
     if (sel && shapeDef(sel).name === 'Multiverse Orb') return { type: 'PORTAL_PLACE', text: `[${K}] PLACE MULTIVERSE ORB (${S.portalOrbs + 1}/6)` };
     return { type: null, text: `SELECT A MULTIVERSE ORB IN BACKPACK (${S.portalOrbs}/6)` };
   }
   // Sky Ladder (placed, World 2)
   if (S.ladder && near(S.ladder.x, S.ladder.z, 3)) {
+    if (mpActive()) return { type: null, text: 'LEAVE THE LOBBY TO CLIMB TO WORLD 3' };
     return { type: 'CLIMB', text: `[${K}] CLIMB THE SKY LADDER TO WORLD 3 (20s)` };
   }
-  // Base slots
+  // Base slots (your own plot)
   const dim = Math.sqrt(BASE_UPGRADES[S.baseLevel - 1].slots);
-  for (let i = 0; i < slotPos.length; i++) {
-    const sp = slotPos[i];
+  for (let i = 0; i < 25; i++) {
     const row = Math.floor(i / 5), col = i % 5;
+    const sp = slotWorld(mySpot, i);
     if (row < dim && col < dim && near(sp.x, sp.z, 2.5)) {
       if (S.baseSlots[i] === null && sel && !isSpecial(sel)) return { type: 'PLACE_SLOT', i, text: `[${K}] PLACE SHAPE IN SLOT #${i + 1}` };
       if (S.baseSlots[i] !== null) return { type: 'PICKUP_SLOT', i, text: `[${K}] PICK UP ${itemName(S.baseSlots[i])} · $${fmt(itemIncome(S.baseSlots[i]) * rebirthMult())}/sec` };
@@ -1869,19 +2032,9 @@ function computeAction() {
 }
 
 function interactPress() {
-  if (tr.active) return;
+  if (tr.active || trade) return;
   if (!action || !action.type) return;
   doAction(action);
-}
-
-function cheatCash() {
-  if (tr.active) return;
-  S.money += ECON.cheatCash;
-  toast('CHEAT: +1Qa cash', '#4ade80');
-  checkPortalUnlock();
-  checkUnderUnlock();
-  updateHud();
-  saveState();
 }
 
 function doAction(a) {
@@ -1971,6 +2124,7 @@ function doAction(a) {
       break;
     }
     case 'CLIMB': {
+      if (mpActive()) return toast('Leave the lobby to climb to World 3', '#f43f5e');
       startTransition('climb', { title: '', sub: 'ALTITUDE 0 m', done: 'Welcome to World 3 · Cloudland' });
       return;
     }
@@ -1998,6 +2152,7 @@ function doAction(a) {
       break;
     }
     case 'PORTAL_ENTER': {
+      if (mpActive()) return toast('Leave the lobby to enter World 2', '#f43f5e');
       startTransition('world', { world: 2, title: 'ENTERING WORLD 2', sub: 'SANDLANDS', done: 'Welcome to World 2 · Sandlands' });
       return;
     }
@@ -2019,7 +2174,7 @@ function doAction(a) {
 }
 
 function doRebirth() {
-  if (tr.active) return;
+  if (tr.active || trade) return;
   if (S.labJob || S.cleanJob) return toast('Wait for the machines to finish first', '#f43f5e');
   if (S.rebirths >= MAX_REBIRTHS) return toast('Max rebirths reached (15x)', '#a855f7');
   const cost = rebirthCost();
@@ -2240,21 +2395,728 @@ $('btnBackpack').onclick = () => setBackpack(!$('backpack').classList.contains('
 $('rebirthBtn').onclick = doRebirth;
 
 // =====================================================================
+// MULTIPLAYER: LOBBY, NETWORKING, REMOTE PLAYERS
+// Star topology: every joiner connects to the host, and the host relays messages.
+// Each player is the authority for their own position, base and inventory.
+// Gifts and trades are sent as directed messages that the host forwards.
+// =====================================================================
+const mpActive = () => net.live;
+
+function makeCode() {
+  const a = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  let s = '';
+  for (let i = 0; i < 6; i++) s += a[Math.floor(Math.random() * a.length)];
+  return s;
+}
+function netStatus(text) { $('mpStatus').textContent = text || ''; }
+
+function netSend(msg, to) {
+  if (to) msg.to = to;
+  msg.from = net.myId;
+  if (net.isHost) {
+    if (to) { const c = net.conns.get(to); if (c && c.open) c.send(msg); }
+    else broadcast(msg, null);
+  } else if (net.hostConn && net.hostConn.open) {
+    net.hostConn.send(msg);
+  }
+}
+function broadcast(msg, exceptId) {
+  net.conns.forEach((c, id) => { if (id !== exceptId && c.open) c.send(msg); });
+}
+
+// Host: handle a message from a joiner and forward it on
+function hostRelay(conn, msg) {
+  if (['welcome', 'roster', 'askbase', 'reject'].includes(msg.t)) return;
+  msg.from = conn.peer;
+  if (msg.to) {
+    if (msg.to === net.myId) processNet(msg);
+    else { const c = net.conns.get(msg.to); if (c && c.open) c.send(msg); }
+  } else {
+    processNet(msg);
+    broadcast(msg, conn.peer);
+  }
+}
+
+function createLobby() {
+  if (typeof Peer === 'undefined') return netStatus('Multiplayer library failed to load. Check your connection.');
+  if (net.peer) leaveLobby(true);
+  const code = makeCode();
+  const peer = new Peer(MP.prefix + code);
+  net.peer = peer; net.isHost = true; net.code = code;
+  netStatus('Creating lobby…');
+  peer.on('open', id => {
+    net.myId = id;
+    net.live = true;
+    net.roster.clear();
+    net.roster.set(id, { peerId: id, name: myName, color: PALETTE[0], spot: 0, world: S.world });
+    syncRemotes();
+    netStatus('Lobby open. Share the code or invite link with your friend.');
+    toast('Lobby created: ' + code, '#4ade80');
+    refreshMpUI();
+    refreshAll(false);
+  });
+  peer.on('connection', conn => {
+    conn.admitted = false;
+    conn.on('data', d => {
+      if (!conn.admitted) { if (d && d.t === 'hello') admit(conn, d); return; }
+      hostRelay(conn, d);
+    });
+    conn.on('close', () => { if (conn.admitted && net.isHost && net.peer === peer) dropPeer(conn.peer); });
+    conn.on('error', () => {});
+  });
+  peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
+  peer.on('error', err => {
+    if (err.type === 'unavailable-id') { leaveLobby(true); createLobby(); return; }
+    netStatus('Error: ' + err.type);
+  });
+}
+
+function admit(conn, msg) {
+  const reject = reason => { conn.send({ t: 'reject', reason }); setTimeout(() => conn.close(), 300); };
+  if (msg.world !== S.world) return reject(`The host is in World ${S.world}. Join from a save in World ${S.world}.`);
+  if (net.roster.size >= MP.maxPlayers) return reject('Lobby is full (8 players).');
+  const used = new Set([...net.roster.values()].map(r => r.spot));
+  let spot = 1;
+  while (used.has(spot)) spot++;
+  if (spot >= MP.maxPlayers) return reject('Lobby is full (8 players).');
+  conn.admitted = true;
+  net.conns.set(conn.peer, conn);
+  const info = { peerId: conn.peer, name: sanitizeName(msg.name), color: PALETTE[spot], spot, world: S.world };
+  net.roster.set(conn.peer, info);
+  conn.send({ t: 'welcome', from: net.myId, spot, roster: [...net.roster.values()] });
+  syncRemotes();
+  broadcast({ t: 'roster', from: net.myId, list: [...net.roster.values()] }, null);
+  broadcast({ t: 'askbase', from: net.myId }, null);
+  sendBaseNow();
+  sendPos();
+  announce(`${info.name} joined the lobby`);
+}
+
+function newRemote(id) {
+  return { id, name: '', color: 0xffffff, spot: -1, world: S.world, zone: 'surface', x: 0, z: 0, tx: 0, tz: 0, ry: 0, level: 1, slots: null, avatar: null };
+}
+function getRemote(id) {
+  let r = remotes.get(id);
+  if (!r) { r = newRemote(id); remotes.set(id, r); }
+  return r;
+}
+function removeRemote(id) {
+  const r = remotes.get(id);
+  if (r && r.avatar) remoteGroup.remove(r.avatar);
+  remotes.delete(id);
+}
+
+// Rebuild remote records from the roster. Called on every roster change.
+function syncRemotes() {
+  const seen = new Set();
+  net.roster.forEach(info => {
+    if (info.peerId === net.myId) return;
+    seen.add(info.peerId);
+    const r = getRemote(info.peerId);
+    r.name = info.name; r.color = info.color; r.spot = info.spot; r.world = info.world;
+  });
+  [...remotes.keys()].forEach(id => { if (!seen.has(id)) removeRemote(id); });
+  if (trade && !seen.has(trade.partnerId)) closeTrade(`${trade.partnerName} left the lobby.`);
+  refreshAllPlots();
+  updatePlayerList();
+}
+
+function makeAvatar(name, color) {
+  const g = new THREE.Group();
+  g.add(mk(new THREE.BoxGeometry(1.2, 2.2, 0.8), mat(color, { roughness: 0.3, metalness: 0.2 }), 0, 1.1, 0));
+  g.add(mk(new THREE.BoxGeometry(0.8, 0.15, 0.1), glow(color, 1), 0, 1.7, 0.41));
+  g.add(mk(new THREE.BoxGeometry(1.25, 0.12, 0.85), glow(color, 0.5), 0, 0.2, 0));
+  const tex = canvasTex(256, 64, (c, w, h) => {
+    c.fillStyle = 'rgba(2,6,23,.75)';
+    c.fillRect(0, 0, w, h);
+    c.strokeStyle = hex(color);
+    c.lineWidth = 4;
+    c.strokeRect(4, 4, w - 8, h - 8);
+    c.fillStyle = '#f1f5f9';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    fitFont(c, name, w - 24, 34);
+    c.fillText(name, w / 2, h / 2 + 2);
+  });
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  sprite.scale.set(3, 0.75, 1);
+  sprite.position.y = 3.1;
+  sprite.renderOrder = 10;
+  g.add(sprite);
+  return g;
+}
+function ensureAvatar(r) {
+  if (r.avatar || !r.name) return;
+  r.avatar = makeAvatar(r.name, r.color);
+  r.avatar.position.set(r.tx, 0, r.tz);
+  remoteGroup.add(r.avatar);
+}
+function updateRemotes(dt) {
+  remotes.forEach(r => {
+    ensureAvatar(r);
+    if (!r.avatar) return;
+    const k = Math.min(1, dt * 10);
+    r.avatar.position.x += (r.tx - r.avatar.position.x) * k;
+    r.avatar.position.z += (r.tz - r.avatar.position.z) * k;
+    r.avatar.rotation.y = r.ry;
+    r.avatar.visible = r.zone === zone && r.world === S.world;
+  });
+}
+
+function sendPos() {
+  netSend({ t: 'pos', x: player.position.x, z: player.position.z, ry: player.rotation.y, zone });
+}
+function itemCopy(uid) {
+  const it = S.inventory.find(x => x.uid === uid);
+  return it ? { tierIndex: it.tierIndex, scale: it.scale, mutation: it.mutation, uid: it.uid, special: !!it.special } : null;
+}
+function sendBaseNow() {
+  net.baseDirty = false;
+  net.lastBase = performance.now();
+  netSend({
+    t: 'base', level: S.baseLevel,
+    slots: S.baseSlots.map(it => it ? { tierIndex: it.tierIndex, scale: it.scale, mutation: it.mutation, uid: it.uid } : null),
+  });
+}
+
+function processNet(msg) {
+  const from = msg.from;
+  switch (msg.t) {
+    case 'welcome': onWelcome(msg); break;
+    case 'reject':
+      netStatus(msg.reason);
+      toast(msg.reason, '#f43f5e');
+      leaveLobby(true);
+      break;
+    case 'roster':
+      net.roster.clear();
+      msg.list.forEach(i => net.roster.set(i.peerId, i));
+      syncRemotes();
+      break;
+    case 'askbase':
+      if (!net.isHost) { sendBaseNow(); sendPos(); }
+      break;
+    case 'pos': {
+      const r = getRemote(from);
+      r.tx = msg.x; r.tz = msg.z; r.ry = msg.ry; r.zone = msg.zone;
+      break;
+    }
+    case 'base': {
+      const r = getRemote(from);
+      r.level = msg.level;
+      r.slots = msg.slots;
+      if (r.spot >= 0) refreshPlotSpot(r.spot);
+      break;
+    }
+    case 'rename': {
+      const info = net.roster.get(from);
+      if (info) { info.name = msg.name; syncRemotes(); }
+      break;
+    }
+    case 'chat': addChat(msg.name, msg.text, false); break;
+    case 'sys': addSys(msg.text); break;
+    case 'gift': onGift(msg); break;
+    case 'giftcash':
+      if (msg.to === net.myId) {
+        S.money += msg.amount;
+        addSys(`${remoteName(from)} gifted you $${fmt(msg.amount)}!`);
+        toast(`${remoteName(from)} gifted you $${fmt(msg.amount)}!`, '#fbbf24');
+        saveState();
+      }
+      break;
+    case 'trade_req': onTradeReq(msg); break;
+    case 'trade_resp': onTradeResp(msg); break;
+    case 'toffer': onTradeOffer(msg); break;
+    case 'tacc': onTradeAcc(msg); break;
+    case 'tcancel':
+      if (pendingReq && pendingReq.tid === msg.tid) hideReq();
+      else if (trade && trade.tid === msg.tid) closeTrade(`${trade.partnerName} cancelled the trade.`);
+      break;
+  }
+}
+
+function onWelcome(msg) {
+  clearTimeout(net.joinTimer);
+  net.welcomed = true;
+  mySpot = msg.spot;
+  net.roster.clear();
+  msg.roster.forEach(i => net.roster.set(i.peerId, i));
+  net.live = true;
+  const c = BASE_CENTERS[mySpot];
+  player.position.set(c[0], 0, c[1] + 15);
+  player.rotation.y = 0;
+  syncRemotes();
+  refreshAll();
+  sendBaseNow();
+  sendPos();
+  netStatus(`Joined the lobby. Your base is plot ${mySpot + 1}.`);
+  toast('Joined the lobby!', '#4ade80');
+  addSys('You joined the lobby.');
+  refreshMpUI();
+}
+
+function dropPeer(id) {
+  const info = net.roster.get(id);
+  net.conns.delete(id);
+  net.roster.delete(id);
+  broadcast({ t: 'roster', from: net.myId, list: [...net.roster.values()] }, null);
+  syncRemotes();
+  if (info) announce(`${info.name} left the lobby`);
+}
+
+// Host-only: announce something to everyone in the lobby
+function announce(text) {
+  addSys(text);
+  if (net.isHost) broadcast({ t: 'sys', from: net.myId, text }, null);
+}
+
+function joinLobby(raw) {
+  const code = String(raw || '').trim().toUpperCase();
+  if (!/^[A-Z2-9]{4,8}$/.test(code)) return netStatus('Enter a valid lobby code.');
+  if (typeof Peer === 'undefined') return netStatus('Multiplayer library failed to load. Check your connection.');
+  if (zone === 'under' || tr.active) return netStatus('Go back to the surface to join a lobby.');
+  if (net.peer) leaveLobby(true);
+  net.code = code;
+  net.isHost = false;
+  net.welcomed = false;
+  netStatus('Connecting…');
+  const peer = new Peer();
+  net.peer = peer;
+  peer.on('open', id => {
+    net.myId = id;
+    const conn = peer.connect(MP.prefix + code, { reliable: true });
+    net.hostConn = conn;
+    net.joinTimer = setTimeout(() => {
+      if (!net.welcomed) { netStatus('No lobby answered. Check the code and try again.'); leaveLobby(true); }
+    }, 12000);
+    conn.on('open', () => conn.send({ t: 'hello', name: myName, world: S.world }));
+    conn.on('data', d => processNet(d));
+    conn.on('close', () => { if (net.hostConn === conn) lobbyClosed('The host closed the lobby.'); });
+    conn.on('error', () => { if (net.hostConn === conn) lobbyClosed('Connection to the host was lost.'); });
+  });
+  peer.on('error', err => {
+    const text = { 'peer-unavailable': 'No lobby found with that code.', network: 'Network error. Try again.' }[err.type] || ('Error: ' + err.type);
+    netStatus(text);
+    if (err.type === 'peer-unavailable') leaveLobby(true);
+  });
+}
+
+// Tear down the lobby and return to single-player state
+function leaveLobby(silent) {
+  clearTimeout(net.joinTimer);
+  if (trade) closeTrade(null);
+  if (net.peer) { try { net.peer.destroy(); } catch (e) {} }
+  net.peer = null; net.isHost = false; net.code = null; net.myId = null; net.hostConn = null;
+  net.live = false; net.welcomed = false;
+  net.conns.clear(); net.roster.clear();
+  remotes.forEach((r, id) => removeRemote(id));
+  mySpot = 0;
+  refreshAllPlots();
+  refreshAll(false);
+  updatePlayerList();
+  refreshMpUI();
+  if (!silent) netStatus('Left the lobby.');
+}
+
+function lobbyClosed(reason) {
+  if (!net.peer) return;
+  leaveLobby(true);
+  netStatus(reason);
+  toast(reason, '#f43f5e');
+  addSys(reason);
+}
+
+function refreshMpUI() {
+  $('mpBody').style.display = SETTINGS.mp ? 'flex' : 'none';
+  const live = mpActive();
+  $('mpIdle').style.display = live ? 'none' : 'flex';
+  $('mpLive').style.display = live ? 'flex' : 'none';
+  $('mpCodeShow').textContent = net.code || '';
+  $('mpCreate').disabled = !!net.peer;
+  $('btnPlayers').style.display = live ? 'inline-block' : 'none';
+  $('btnChat').style.display = live ? 'inline-block' : 'none';
+  if (!live) {
+    $('players').classList.remove('open');
+    $('chatPanel').classList.remove('open');
+  }
+}
+
+function inviteLink() {
+  return `${location.href.split('?')[0]}?lobby=${net.code}`;
+}
+
+// ---------- CHAT ----------
+function addChatLine(name, text, cls) {
+  const log = $('chatLog');
+  const d = document.createElement('div');
+  if (cls) d.className = cls;
+  if (name !== null) {
+    const b = document.createElement('b');
+    b.textContent = name + ': ';
+    d.appendChild(b);
+  }
+  d.appendChild(document.createTextNode(text));
+  log.appendChild(d);
+  while (log.children.length > 120) log.removeChild(log.firstChild);
+  log.scrollTop = log.scrollHeight;
+}
+function addChat(name, text, mine) { addChatLine(name, text, mine ? 'me' : ''); }
+function addSys(text) { addChatLine(null, text, 'sys'); }
+
+function sendChat(raw) {
+  const text = String(raw || '').trim().slice(0, 140);
+  if (!text) return;
+  if (!mpActive()) return toast('Join a lobby to chat', '#f43f5e');
+  netSend({ t: 'chat', name: myName, text });
+  addChat(myName, text, true);
+}
+
+// ---------- PLAYERS PANEL ----------
+function remoteName(id) {
+  const r = remotes.get(id);
+  return r && r.name ? r.name : 'Someone';
+}
+function mkBtn(label, cls, fn) {
+  const b = document.createElement('button');
+  b.className = 'btn pbtn ' + cls;
+  b.textContent = label;
+  b.onclick = fn;
+  return b;
+}
+function updatePlayerList() {
+  const box = $('playerList');
+  box.innerHTML = '';
+  if (!mpActive()) { box.textContent = 'Not in a lobby. Open SETTINGS to create or join one.'; return; }
+  const entries = [{ id: net.myId, name: myName + ' (you)', color: PALETTE[mySpot], spot: mySpot, self: true }];
+  remotes.forEach(r => entries.push({ id: r.id, name: r.name || '…', color: r.color, spot: r.spot, self: false }));
+  entries.forEach(e => {
+    const row = document.createElement('div');
+    row.className = 'prow';
+    const dot = document.createElement('i');
+    dot.className = 'pdot';
+    dot.style.background = hex(e.color);
+    const nm = document.createElement('span');
+    nm.className = 'pname';
+    nm.textContent = `${e.name} · plot ${e.spot + 1}`;
+    row.append(dot, nm);
+    if (!e.self) {
+      row.append(
+        mkBtn('GIFT', '', () => giftItem(e.id, e.name)),
+        mkBtn('$', 'gold', () => giftCash(e.id, e.name)),
+        mkBtn('TRADE', 'purple', () => startTrade(e.id, e.name)),
+      );
+    }
+    box.appendChild(row);
+  });
+}
+
+function giftItem(to, toName) {
+  if (selIdx === null || !S.inventory[selIdx]) return toast('Select a shape in your backpack first', '#f43f5e');
+  const it = S.inventory[selIdx];
+  if (isSpecial(it)) return toast("The Sky Ladder can't be gifted", '#f43f5e');
+  S.inventory.splice(selIdx, 1);
+  selIdx = null;
+  netSend({ t: 'gift', item: { tierIndex: it.tierIndex, scale: it.scale, mutation: it.mutation, uid: it.uid } }, to);
+  addSys(`You gifted ${itemName(it)} to ${toName}.`);
+  toast(`Gifted ${itemName(it)} to ${toName}`, '#fbbf24');
+  refreshAll();
+}
+function giftCash(to, toName) {
+  const raw = prompt(`Gift cash to ${toName}. You have $${fmt(S.money)}.\nEnter a number, e.g. 5000000 or 5e12:`, '1000000');
+  if (raw === null) return;
+  const amt = Math.floor(Number(raw));
+  if (!(amt > 0) || !isFinite(amt)) return toast('Enter a valid amount', '#f43f5e');
+  if (amt > S.money) return toast('Not enough cash', '#f43f5e');
+  S.money -= amt;
+  netSend({ t: 'giftcash', amount: amt }, to);
+  addSys(`You gifted $${fmt(amt)} to ${toName}.`);
+  toast(`Gifted $${fmt(amt)} to ${toName}`, '#fbbf24');
+  refreshAll();
+}
+function onGift(msg) {
+  if (msg.to !== net.myId || !msg.item || msg.item.special) return;
+  const from = remoteName(msg.from);
+  if (S.inventory.length >= ECON.maxInventory) {
+    if (!msg.returned) {
+      netSend({ t: 'gift', item: msg.item, returned: true }, msg.from);
+      addSys(`Your backpack is full. ${from}'s gift was sent back.`);
+      toast('Backpack full. The gift was sent back.', '#f43f5e');
+    } else {
+      addSys(`A gift from ${from} could not be returned: backpacks are full.`);
+    }
+    return;
+  }
+  const it = { tierIndex: msg.item.tierIndex, scale: msg.item.scale, mutation: msg.item.mutation, uid: S.uidSeq++ };
+  S.inventory.push(it);
+  const label = msg.returned ? `${itemName(it)} (returned)` : itemName(it);
+  addSys(`${from} gave you ${label}.`);
+  toast(`${from} gave you ${label}!`, '#fbbf24');
+  refreshAll();
+}
+
+// ---------- TRADING ----------
+// Each side keeps its own offer (versions) and the partner's offer. Both sides must accept the
+// same pair of versions. Accepting an offer change resets both acceptances.
+function newTrade(tid, partnerId, partnerName) {
+  return {
+    tid, partnerId, partnerName, ready: false,
+    myOff: { v: 0, uids: [], cash: 0 },
+    partnerOff: { v: 0, items: [], cash: 0 },
+    myAcc: false, partnerAcc: false,
+  };
+}
+function startTrade(to, toName) {
+  if (trade) return toast('You are already in a trade', '#f43f5e');
+  if (pendingReq) return toast('Answer the trade request first', '#f43f5e');
+  const tid = Math.random().toString(36).slice(2, 9);
+  trade = newTrade(tid, to, toName);
+  netSend({ t: 'trade_req', tid, name: myName }, to);
+  openTradeModal();
+  toast(`Trade request sent to ${toName}`, '#a855f7');
+}
+function onTradeReq(msg) {
+  if (trade || pendingReq) { netSend({ t: 'trade_resp', tid: msg.tid, ok: false }, msg.from); return; }
+  pendingReq = { tid: msg.tid, from: msg.from, name: sanitizeName(msg.name) };
+  $('trReqText').textContent = `${pendingReq.name} wants to trade with you.`;
+  $('tradeReq').style.display = 'flex';
+}
+function hideReq() {
+  pendingReq = null;
+  $('tradeReq').style.display = 'none';
+}
+function answerReq(ok) {
+  if (!pendingReq) return;
+  const req = pendingReq;
+  hideReq();
+  netSend({ t: 'trade_resp', tid: req.tid, ok }, req.from);
+  if (ok) {
+    trade = newTrade(req.tid, req.from, req.name);
+    trade.ready = true;
+    sendOffer();
+    openTradeModal();
+  }
+}
+function onTradeResp(msg) {
+  if (!trade || trade.tid !== msg.tid) return;
+  if (!msg.ok) return closeTrade(`${trade.partnerName} declined the trade.`);
+  trade.ready = true;
+  sendOffer();
+  updateTradeModal();
+}
+function sendOffer() {
+  if (!trade || !trade.ready) return;
+  const items = trade.myOff.uids.map(itemCopy).filter(Boolean);
+  netSend({ t: 'toffer', tid: trade.tid, v: trade.myOff.v, cash: trade.myOff.cash, items }, trade.partnerId);
+}
+function changeMyOffer() {
+  if (!trade) return;
+  trade.myOff.v++;
+  trade.myAcc = false;
+  trade.partnerAcc = false;
+  sendOffer();
+  updateTradeModal();
+}
+function onTradeOffer(msg) {
+  if (!trade || trade.tid !== msg.tid || msg.from !== trade.partnerId) return;
+  trade.partnerOff = { v: msg.v, items: msg.items || [], cash: msg.cash || 0 };
+  trade.myAcc = false;
+  trade.partnerAcc = false;
+  updateTradeModal();
+}
+function onTradeAcc(msg) {
+  if (!trade || trade.tid !== msg.tid || msg.from !== trade.partnerId) return;
+  if (msg.v === trade.partnerOff.v && msg.seen === trade.myOff.v) trade.partnerAcc = true;
+  maybeExecute();
+  updateTradeModal();
+}
+function acceptTrade() {
+  if (!trade || !trade.ready || trade.myAcc) return;
+  const have = S.inventory.filter(it => trade.myOff.uids.includes(it.uid)).length;
+  if (have !== trade.myOff.uids.length) return toast('An offered shape is no longer in your backpack. Re-check your offer.', '#f43f5e');
+  if (trade.myOff.cash > S.money) return toast('Not enough cash for that offer', '#f43f5e');
+  const incoming = trade.partnerOff.items.filter(o => !o.special).length;
+  if (S.inventory.length - have + incoming > ECON.maxInventory) return toast('Not enough backpack room for that trade', '#f43f5e');
+  trade.myAcc = true;
+  netSend({ t: 'tacc', tid: trade.tid, v: trade.myOff.v, seen: trade.partnerOff.v }, trade.partnerId);
+  maybeExecute();
+  updateTradeModal();
+}
+function maybeExecute() {
+  if (trade && trade.myAcc && trade.partnerAcc) executeTrade();
+}
+function executeTrade() {
+  const t = trade;
+  const give = new Set(t.myOff.uids);
+  S.inventory = S.inventory.filter(it => !give.has(it.uid));
+  S.money = S.money - t.myOff.cash + t.partnerOff.cash;
+  t.partnerOff.items.forEach(obj => {
+    if (!obj.special && S.inventory.length < ECON.maxInventory) {
+      S.inventory.push({ tierIndex: obj.tierIndex, scale: obj.scale, mutation: obj.mutation, uid: S.uidSeq++ });
+    }
+  });
+  trade = null;
+  $('tradeModal').classList.remove('open');
+  selIdx = null;
+  addSys(`Trade with ${t.partnerName} complete!`);
+  toast('Trade complete!', '#4ade80');
+  refreshAll();
+}
+function cancelTrade() {
+  if (!trade) return;
+  netSend({ t: 'tcancel', tid: trade.tid }, trade.partnerId);
+  closeTrade('Trade cancelled.');
+}
+function closeTrade(reason) {
+  trade = null;
+  $('tradeModal').classList.remove('open');
+  if (reason) { toast(reason, '#f43f5e'); addSys(reason); }
+  refreshAll(false);
+}
+function openTradeModal() {
+  $('trCash').value = trade ? trade.myOff.cash : 0;
+  $('tradeModal').classList.add('open');
+  updateTradeModal();
+}
+function updateTradeModal() {
+  if (!trade) return;
+  $('trTitle').textContent = `TRADE WITH ${trade.partnerName.toUpperCase()}`;
+
+  const mine = $('trMine');
+  mine.innerHTML = '';
+  S.inventory.forEach(it => {
+    if (it.special) return;
+    const row = document.createElement('label');
+    row.className = 'trade-item';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = trade.myOff.uids.includes(it.uid);
+    cb.disabled = !trade.ready || trade.myAcc;
+    cb.onchange = () => {
+      if (cb.checked) trade.myOff.uids.push(it.uid);
+      else trade.myOff.uids = trade.myOff.uids.filter(x => x !== it.uid);
+      changeMyOffer();
+    };
+    const sp = document.createElement('span');
+    sp.textContent = `${itemName(it)} · ${sc(it.scale)}`;
+    row.append(cb, sp);
+    mine.appendChild(row);
+  });
+  if (!mine.children.length) mine.textContent = 'Your backpack has no tradeable shapes.';
+
+  const th = $('trTheirs');
+  th.innerHTML = '';
+  trade.partnerOff.items.forEach(obj => {
+    const d = document.createElement('div');
+    d.className = 'trade-item';
+    d.textContent = `${itemName(obj)} · ${sc(obj.scale)}`;
+    th.appendChild(d);
+  });
+  if (!trade.partnerOff.items.length) th.textContent = 'No shapes offered.';
+  $('trTheirCash').textContent = 'Cash offered: $' + fmt(trade.partnerOff.cash);
+
+  $('trCash').disabled = !trade.ready || trade.myAcc;
+  $('trAccept').disabled = !trade.ready || trade.myAcc;
+  let st;
+  if (!trade.ready) st = 'Waiting for them to accept the request…';
+  else st = (trade.myAcc ? 'You accepted. ' : 'Review both offers, then accept. ') + (trade.partnerAcc ? 'They accepted.' : 'Waiting for them…');
+  $('trStatus').textContent = st;
+}
+
+// ---------- PANEL TOGGLES ----------
+function togglePanel(id) {
+  const el = $(id);
+  const open = !el.classList.contains('open');
+  el.classList.toggle('open', open);
+  if (id === 'players' && open) updatePlayerList();
+}
+
+// ---------- LOBBY UI WIRING ----------
+function initMpUI() {
+  $('mpOn').checked = !!SETTINGS.mp;
+  $('mpName').value = myName;
+  SETTINGS.name = myName;
+  saveSettings();
+  $('mpOn').onchange = e => {
+    SETTINGS.mp = e.target.checked;
+    saveSettings();
+    if (!SETTINGS.mp) leaveLobby(true);
+    netStatus('');
+    refreshMpUI();
+  };
+  $('mpName').onchange = e => {
+    const n = sanitizeName(e.target.value);
+    myName = n;
+    e.target.value = n;
+    SETTINGS.name = n;
+    saveSettings();
+    if (mpActive()) {
+      const me = net.roster.get(net.myId);
+      if (me) me.name = n;
+      if (net.isHost) broadcast({ t: 'roster', from: net.myId, list: [...net.roster.values()] }, null);
+      else netSend({ t: 'rename', name: n });
+      syncRemotes();
+    }
+    refreshAllPlots();
+  };
+  $('mpCreate').onclick = () => { if (SETTINGS.mp) createLobby(); };
+  $('mpJoin').onclick = () => joinLobby($('mpCode').value);
+  $('mpCopy').onclick = () => {
+    const url = inviteLink();
+    const fallback = () => prompt('Copy this invite link and send it to your friend:', url);
+    if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => toast('Invite link copied!', '#4ade80'), fallback);
+    else fallback();
+  };
+  $('mpLeave').onclick = () => { leaveLobby(false); toast('Left the lobby', '#f43f5e'); };
+  $('btnPlayers').onclick = () => togglePanel('players');
+  $('btnChat').onclick = () => togglePanel('chatPanel');
+  $('chatSend').onclick = () => { sendChat($('chatIn').value); $('chatIn').value = ''; };
+  $('chatIn').addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.key === 'Enter') { sendChat(e.target.value); e.target.value = ''; }
+  });
+  $('trReqYes').onclick = () => answerReq(true);
+  $('trReqNo').onclick = () => answerReq(false);
+  $('trAccept').onclick = acceptTrade;
+  $('trClose').onclick = cancelTrade;
+  $('trCash').addEventListener('change', e => {
+    if (!trade) return;
+    const v = Math.floor(Number(e.target.value) || 0);
+    trade.myOff.cash = Math.max(0, Math.min(v, S.money));
+    e.target.value = trade.myOff.cash;
+    changeMyOffer();
+  });
+
+  // Join from an invite link (?lobby=CODE)
+  const urlLobby = new URLSearchParams(location.search).get('lobby');
+  if (urlLobby) {
+    SETTINGS.mp = true;
+    saveSettings();
+    $('mpOn').checked = true;
+    $('mpCode').value = urlLobby.toUpperCase().slice(0, 8);
+    setTimeout(() => { $('settings').classList.add('open'); refreshMpUI(); }, 600);
+    toast('Lobby invite found. Press JOIN in Settings.', '#a855f7');
+  }
+  refreshMpUI();
+}
+
+// =====================================================================
 // INPUT
 // =====================================================================
 const keys = { w: false, a: false, s: false, d: false, arrowleft: false, arrowright: false };
 let jumpQueued = false;
 
 window.addEventListener('keydown', e => {
+  // Typing in a text box (chat, settings, trade cash) must not move the player
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
   const k = e.key.toLowerCase();
   if (k === ' ') { e.preventDefault(); if (!e.repeat) jumpQueued = true; return; }
   if (k === 'arrowleft' || k === 'arrowright') { e.preventDefault(); keys[k] = true; return; }
   if (k in keys) keys[k] = true;
   if (k === 'f' && !e.repeat) interactPress();
-  if (k === 'j' && !e.repeat) cheatCash();
   if (k === 'escape') $('settings').classList.remove('open');
 });
 window.addEventListener('keyup', e => {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
   const k = e.key.toLowerCase();
   if (k in keys) keys[k] = false;
 });
@@ -2319,7 +3181,6 @@ window.addEventListener('pointerup', e => {
 // =====================================================================
 let vy = 0, grounded = true, walkT = 0;
 let lastUI = 0, lastInv = 0, lastSave = 0, lastFrame = performance.now();
-let critterTimer = 3;
 
 function tickPassive(dt) {
   const rate = totalPerSec();
@@ -2430,10 +3291,21 @@ function update(dt, now) {
   }
   updateCritters(dt, now);
 
+  // Multiplayer: remote avatars, and sending our own position and base
+  updateRemotes(dt);
+  if (mpActive()) {
+    net.posT += dt;
+    if (net.posT >= MP.posEvery) { net.posT = 0; sendPos(); }
+    if (net.baseDirty && now - net.lastBase > MP.baseEvery * 1000) sendBaseNow();
+  }
+
   // Animations
   storeDisplays.forEach((d, i) => { d.rotation.y += dt * 0.6; d.position.y = 1.5 + Math.sin(now / 600 + i) * 0.1; });
   dbDisplays.forEach(d => { d.rotation.y += dt * 0.5; });
-  slotShapeMeshes.forEach(m => { if (m) m.rotation.y += dt * 0.8; });
+  plots.forEach(p => {
+    p.pedestal.material.emissiveIntensity = 0.5 + Math.sin(now / 500) * 0.2;
+    p.shapes.forEach(m => { if (m) m.rotation.y += dt * 0.8; });
+  });
   [labM, cleanM].forEach(m => {
     if (!m) return;
     m.ring.rotation.z += dt * 1.5;
@@ -2445,7 +3317,6 @@ function update(dt, now) {
     if (S.portalOrbs >= 6) portalPlane.material.opacity = 0.45 + Math.sin(now / 400) * 0.15;
     orbMeshes.forEach((o, i) => { if (o.visible) o.position.y = (i < 3 ? 3.0 : 6.5) + Math.sin(now / 500 + i) * 0.1; });
   }
-  if (upgradePedestal) upgradePedestal.material.emissiveIntensity = 0.5 + Math.sin(now / 500) * 0.2;
   for (const f of ugAnim) f(now);
 
   action = tr.active ? null : computeAction();
@@ -2480,6 +3351,7 @@ window.addEventListener('orientationchange', () => {
   }, 200);
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveState(); });
+window.addEventListener('beforeunload', () => { if (mpActive()) leaveLobby(true); });
 
 // =====================================================================
 // INIT
@@ -2488,12 +3360,12 @@ buildWorld();
 buildSwatches();
 applySky();
 setBackpack(!isTouch);
+initMpUI();
 refreshAll(false);
 checkPortalUnlock();
 checkUnderUnlock();
 snapCamera();
 if (S.world === 1 && !tutSeen.main) queueTutorial('main');
-if (S.world === 2 && !tutSeen.world2 && !S.undergroundUnlocked) { /* world 2 guide plays on entry */ }
 requestAnimationFrame(loop);
 </script>
 </body>
