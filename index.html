@@ -153,6 +153,15 @@ input[type=range]{width:160px}
 @media (max-width:700px){
   .amount{font-size:24px}
 }
+.cmsg{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:3px 5px;border-radius:6px;line-height:1.35}
+.cmsg.mention{background:rgba(250,204,21,.16);box-shadow:inset 2px 0 #facc15}
+.cmsg.me{background:rgba(56,189,248,.08)}
+.cdot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.ctag{font-size:9px;font-weight:800;border:1px solid;border-radius:4px;padding:0 4px;color:#e2e8f0}
+.ctime{color:#64748b;font-size:10px}
+.cmsg b{cursor:pointer}
+#waitBox{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(380px,92vw);padding:16px;z-index:37;display:none;border:1px solid #d8b4fe;pointer-events:auto}
+#waitText{white-space:pre-line;margin-top:8px;font-size:13px;line-height:1.5}
 </style>
 </head>
 <body>
@@ -231,6 +240,10 @@ input[type=range]{width:160px}
   </div>
 </div>
 
+<div class="modal" id="adminLogin"><div class="panel modal-box" style="width:min(320px,92vw)"><div class="bp-head"><span>ADMIN ACCESS</span><button class="btn" id="adminLoginClose">CLOSE</button></div><input class="txt" id="adminCode" type="password" inputmode="numeric" maxlength="8" placeholder="Enter code" style="width:100%"><div class="sel-actions"><button class="btn gold" id="adminLoginGo">ENTER</button></div></div></div>
+<div class="modal" id="adminPanel"><div class="panel modal-box" style="width:min(400px,94vw)"><div class="bp-head"><span>ADMIN PANEL</span><button class="btn" id="adminClose">CLOSE</button></div><div class="sel" id="adminInfo"></div><div class="sel-actions"><button class="btn purple" id="admNothing">GIVE NOTHING</button><button class="btn gold" id="admPrism">GIVE PRISMATIC</button></div><div class="sel-actions"><button class="btn gold" id="admAloo">GIVE JUMPY ALOO</button></div><div class="mp-row"><input class="txt" id="admType" placeholder="nothing or prismatic" style="flex:1"><button class="btn" id="admType2">GIVE CODE</button></div></div></div>
+<div id="waitBox" class="panel"><div class="label">PRISMATIC PORTAL</div><div id="waitText"></div><div class="sel-actions" style="margin-top:10px"><button class="btn danger" id="waitCancel">CANCEL</button></div></div>
+<div class="modal" id="wishModal"><div class="panel modal-box" style="width:min(400px,94vw)"><div class="bp-head"><span>WISH WELL</span><button class="btn" id="wishClose">CLOSE</button></div><div class="label">Amount</div><div class="mp-row" id="wishAmts"></div><div class="mp-row"><input class="txt" id="wishAmt" type="number" min="1" placeholder="custom amount (optional)" style="flex:1"></div><div class="label">Style</div><div class="sel-actions" id="wishStyles"></div><div class="label">Your wish</div><input class="txt" id="wishMsg" maxlength="40" placeholder="I wish for..." style="width:100%"><div class="sel" id="wishInfo"></div><div class="sel-actions"><button class="btn gold" id="wishToss">TOSS</button></div></div></div>
 <div id="prompt" class="panel"></div>
 <div id="toast" class="panel"></div>
 <div id="climbHud" class="panel"></div>
@@ -316,13 +329,23 @@ const ECON = {
   rebirthMultCap: 15,
   maxInventory: 100,
   sellRatio: 0.35,
-  startMoney: { 1: 100, 2: 50, 3: 50 },
+  startMoney: { 1: 100, 2: 50, 3: 50, 4: 50, 5: 50 },
   machineCost: 1e12,
   machineSeconds: 60,
   machineCooldown: 60,
   undergroundUnlock: 2e16,
   ladderCost: 5e16,
   climbSeconds: 20,
+  seedCost: 2e21,
+  vineGrowSeconds: 90,
+  monsoonEvery: 150,
+  monsoonLength: 45,
+  monsoonMult: 3,
+  bellCost: 5e25,
+  diveSeconds: 8,
+  pressCost: 1e27,
+  pressSeconds: 60,
+  pressMult: 1.5,
 };
 const SAVE_KEY = 'mutational_save_v3';
 const SETTINGS_KEY = 'mutational_settings_v1';
@@ -568,6 +591,25 @@ const TUTORIALS = {
       { text: 'Welcome to World 3 · Cloudland! You climbed the Sky Ladder into the clouds.' },
       { text: 'The MUTATION CLEANER is here. It removes a mutation for 1T and 1 minute, so you can roll a new one.' },
       { text: 'Small critters like birds and butterflies wander by now and then. They are just for fun!' },
+      { text: 'The VINE SEED stall is on the left. Buy a seed, plant it on open ground outside your base, and let it grow for 90 seconds.' },
+      { text: 'Once the vine tree is fully grown, press F (or TAP) at its trunk to climb into the jungle.' },
+    ],
+  },
+  world4: {
+    title: 'WORLD 4 GUIDE',
+    steps: [
+      { text: 'Welcome to World 4 · Jungle! This is the hardest world yet. Ferns, mud and giant trees, and new shapes and dumbbells are waiting.' },
+      { text: 'Every few minutes the MONSOON rains for 45 seconds. Base income is multiplied while it rains, so keep your shapes placed.' },
+      { text: 'Frogs and toucans live here now. The costs and dumbbell ranks all climb faster than in World 3.' },
+      { text: 'The DIVING BELL stall is on the right. Plant the bell outside your base, then dive into the sinkhole to reach the Abyss.' },
+    ],
+  },
+  world5: {
+    title: 'WORLD 5 GUIDE',
+    steps: [
+      { text: 'Welcome to World 5 · Abyss! You dove through the sinkhole. Coral, kelp, a sunken wreck and jellyfish are everywhere.' },
+      { text: 'The PRESSURE PRESS machine is on the right. Put a shape in for one minute and it comes back 1.5x bigger, for good.' },
+      { text: 'New shapes and dumbbells are sold in the shops. The old ones are still there, so keep collecting.' },
     ],
   },
 };
@@ -675,19 +717,19 @@ function toast(msg, color = '#38bdf8') {
 // =====================================================================
 // LISTS & ITEM HELPERS
 // =====================================================================
-const shapeList = (w = S.world) => (w === 3 ? SHAPES_W3 : w === 2 ? SHAPES_W2 : SHAPES_W1);
-const dbList = (w = S.world) => (w === 3 ? DBS_W3 : w === 2 ? DBS_W2 : DBS_W1);
+const shapeList = (w = S.world) => (w === 5 ? SHAPES_W5 : w === 4 ? SHAPES_W4 : w === 3 ? SHAPES_W3 : w === 2 ? SHAPES_W2 : SHAPES_W1);
+const dbList = (w = S.world) => (w === 5 ? DBS_W5 : w === 4 ? DBS_W4 : w === 3 ? DBS_W3 : w === 2 ? DBS_W2 : DBS_W1);
 const isSpecial = it => !!(it && it.special);
-const shapeDef = it => (it.special ? SPECIAL_DEF : shapeList()[it.tierIndex]);
+const shapeDef = it => (it.special === 'aloo' ? ALOO_DEF : it.special === 'prismatic' ? PRISM_DEF : it.special === 'nothing' ? NOTHING_DEF : it.special === 'seed' ? SEED_DEF : it.special === 'bell' ? BELL_DEF : it.special ? SPECIAL_DEF : shapeList()[it.tierIndex]);
 const mutMeta = it => (it && it.mutation ? MUTATIONS[it.mutation] : null);
 const mutMult = it => { const m = mutMeta(it); return m ? m.mult : 1; };
 const rebirthMult = () => Math.min(ECON.rebirthMultCap, 1 + S.rebirths * ECON.rebirthMultPerLevel);
 const itemIncome = it => shapeDef(it).inc * it.scale * mutMult(it);
-const totalPerSec = () => S.baseSlots.reduce((a, it) => a + (it ? itemIncome(it) : 0), 0) * rebirthMult();
+const totalPerSec = () => S.baseSlots.reduce((a, it) => a + (it ? itemIncome(it) : 0), 0) * rebirthMult() * (monsoonOn() ? ECON.monsoonMult : 1);
 const rebirthCost = () => ECON.rebirthBaseCost * Math.pow(ECON.rebirthCostGrowth, S.rebirths);
 const itemName = it => { const m = mutMeta(it); return (m ? m.name + ' ' : '') + shapeDef(it).name; };
 const sellValue = it => Math.floor(shapeDef(it).cost * ECON.sellRatio * it.scale * mutMult(it));
-const defaultSky = () => (S.world === 3 ? '#bae6fd' : S.world === 2 ? '#f3c98b' : '#8fd3f4');
+const defaultSky = () => (S.world === 5 ? '#0b4f6c' : S.world === 4 ? (monsoonOn() ? '#4f6f63' : '#8fd9b0') : S.world === 3 ? '#bae6fd' : S.world === 2 ? '#f3c98b' : '#8fd3f4');
 function rollMutation() {
   let r = Math.random() * MUT_TOTAL;
   for (const k in MUTATIONS) { r -= MUTATIONS[k].weight; if (r < 0) return k; }
@@ -714,6 +756,8 @@ function freshState(world) {
     portalUnlocked: false, portalOrbs: 0, uidSeq: 1,
     labJob: null, labCd: 0, cleanJob: null, cleanCd: 0,
     undergroundUnlocked: false, ladderSold: false, ladder: null,
+    vine: null, seedSold: false,
+    bell: null, bellSold: false, pressJob: null, pressCd: 0,
   };
 }
 function loadState() {
@@ -721,7 +765,7 @@ function loadState() {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return freshState(1);
     const o = JSON.parse(raw);
-    const world = [1, 2, 3].includes(o.world) ? o.world : 1;
+    const world = [1, 2, 3, 4, 5].includes(o.world) ? o.world : 1;
     const s = Object.assign(freshState(world), o);
     s.world = world;
     s.baseSlots = Array.from({ length: 25 }, (_, i) => (o.baseSlots && o.baseSlots[i]) || null);
@@ -743,9 +787,9 @@ function saveState() {
   localStorage.setItem(SAVE_KEY, JSON.stringify(S));
 }
 
-// Shape shop: 9 columns; Dumbbell shop: 8 columns
-const storePos = i => ({ x: -18.6 + (i % 9) * 3.4, z: -52 + Math.floor(i / 9) * 3.4 });
-const dbPos = i => ({ x: 14 + (i % 8) * 4.2, z: -34 + Math.floor(i / 8) * 4.2 });
+// Shape shop: 12 columns; Dumbbell shop: 11 columns
+const storePos = i => ({ x: -18.6 + (i % 12) * 2.7, z: -52 + Math.floor(i / 12) * 2.9 });
+const dbPos = i => ({ x: 14 + (i % 11) * 3.2, z: -34 + Math.floor(i / 11) * 3.6 });
 // Base slot i (0-24) of a plot, and the upgrade pedestal of a plot
 const slotWorld = (spot, i) => { const c = BASE_CENTERS[spot]; return { x: c[0] - 10 + (i % 5) * 5, z: c[1] - 10 + Math.floor(i / 5) * 5 }; };
 const upgradeSpot = spot => ({ x: BASE_CENTERS[spot][0] - 18, z: BASE_CENTERS[spot][1] });
@@ -776,12 +820,13 @@ const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0x8fd3f4, 70, 280);
 const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 900);
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x3f6b2a, 0.8));
+const hemi = new THREE.HemisphereLight(0xffffff, 0x3f6b2a, 0.8);
+scene.add(hemi);
 scene.add(new THREE.AmbientLight(0xffffff, 0.2));
 const sun = new THREE.DirectionalLight(0xfff4d6, 1.1);
 sun.position.set(40, 70, 25);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(isTouch ? 2048 : 4096, isTouch ? 2048 : 4096);
 Object.assign(sun.shadow.camera, { left: -120, right: 120, top: 120, bottom: -120, far: 320 });
 scene.add(sun);
 
@@ -814,10 +859,21 @@ function makeGroundTex(kind) {
       g.fillRect(0, 0, 256, 256);
       const cols = ['#d9a963', '#eccb8f', '#c99a55'];
       for (let i = 0; i < 2500; i++) { g.fillStyle = cols[i % 3]; g.fillRect(Math.random() * 256, Math.random() * 256, 3, 1 + Math.random() * 2); }
-    } else {
-      g.fillStyle = '#e0f2fe';
+    } else if (kind === 'reef') {
+      g.fillStyle = '#cdb88f';
       g.fillRect(0, 0, 256, 256);
-      const cols = ['#f8fafc', '#bae6fd', '#ffffff'];
+      const cols = ['#e9a38a', '#7dd3c7', '#b89b6b', '#d9c7a0'];
+      for (let i = 0; i < 3000; i++) { g.fillStyle = cols[i % 4]; g.beginPath(); g.arc(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 2.5, 0, Math.PI * 2); g.fill(); }
+    } else if (kind === 'jungle') {
+      g.fillStyle = '#1f5a2c';
+      g.fillRect(0, 0, 256, 256);
+      const cols = ['#2b6e35', '#17471f', '#3a8242', '#0f3a1a'];
+      for (let i = 0; i < 4200; i++) { g.fillStyle = cols[i % 4]; g.fillRect(Math.random() * 256, Math.random() * 256, 2 + Math.random() * 2, 2 + Math.random() * 4); }
+      for (let i = 0; i < 26; i++) { g.fillStyle = 'rgba(70,45,20,0.55)'; g.beginPath(); g.ellipse(Math.random() * 256, Math.random() * 256, 8 + Math.random() * 12, 5 + Math.random() * 7, 0, 0, Math.PI * 2); g.fill(); }
+    } else {
+      g.fillStyle = '#9fd3fb';
+      g.fillRect(0, 0, 256, 256);
+      const cols = ['#e0f2fe', '#7cc4f5', '#ffffff'];
       for (let i = 0; i < 2500; i++) { g.fillStyle = cols[i % 3]; g.beginPath(); g.arc(Math.random() * 256, Math.random() * 256, 2 + Math.random() * 6, 0, Math.PI * 2); g.fill(); }
     }
   });
@@ -826,12 +882,15 @@ function tiledGround(kind) {
   const t = makeGroundTex(kind);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(40, 40);
+  t.anisotropy = 8;
   return t;
 }
 function makeTree(x, z, s) {
   const g = new THREE.Group();
-  g.add(mk(new THREE.CylinderGeometry(0.25 * s, 0.35 * s, 2.4 * s, 8), mat(0x6b4423), 0, 1.2 * s, 0));
-  g.add(mk(new THREE.IcosahedronGeometry(1.5 * s, 1), mat(0x2f7d32, { roughness: 0.8 }), 0, 3.4 * s, 0));
+  g.add(mk(new THREE.CylinderGeometry(0.22 * s, 0.34 * s, 2.6 * s, 8), mat(0x6b4423), 0, 1.3 * s, 0));
+  const greens = [0x2f7d32, 0x3a8f3d, 0x276b2b];
+  [[0, 3.4, 0, 1.5], [0.9, 3.0, 0.5, 1.05], [-0.8, 3.1, -0.4, 1.1]].forEach(([dx, dy, dz, rr], i) =>
+    g.add(mk(new THREE.IcosahedronGeometry(rr * s, 1), mat(greens[i], { roughness: 0.8 }), dx * s, dy * s, dz * s)));
   g.position.set(x, 0, z);
   return g;
 }
@@ -907,8 +966,8 @@ function buildShapeStore() {
   const w = S.world;
   const b = building({
     w: 34, h: 5, d: 4,
-    wall: [0xe2e8f0, 0xd6a86a, 0xf8fafc][w - 1], trim: 0x334155, roof: w === 3 ? 0x7dd3fc : 0x1e293b,
-    awning: w === 3 ? [0x38bdf8, 0xffffff] : [0xdc2626, w === 2 ? 0xfef3c7 : 0xffffff],
+    wall: [0xe2e8f0, 0xd6a86a, 0xf8fafc, 0x365314, 0x164e63][w - 1], trim: 0x334155, roof: w === 4 ? 0x14532d : w === 3 ? 0x7dd3fc : 0x1e293b,
+    awning: w === 5 ? [0x06b6d4, 0xe0f2fe] : w === 4 ? [0x16a34a, 0xfef9c3] : w === 3 ? [0x38bdf8, 0xffffff] : [0xdc2626, w === 2 ? 0xfef3c7 : 0xffffff],
     sign: 'SHAPE SHOP', bg: '#7c2d12', fg: '#fef3c7', accent: '#fb923c',
   });
   b.position.set(-5, 0.2, -57);
@@ -957,7 +1016,7 @@ function buildDumbbellStore() {
 function buildGym() {
   const b = building({
     w: 20, h: 4.5, d: 4,
-    wall: [0x312e81, 0x92400e, 0x7dd3fc][S.world - 1], trim: 0x1e1b4b, roof: 0x0f172a,
+    wall: [0x312e81, 0x92400e, 0x7dd3fc, 0x166534, 0x0e7490][S.world - 1], trim: 0x1e1b4b, roof: 0x0f172a,
     awning: [0x0ea5e9, 0x0c4a6e],
     sign: 'GYM', bg: '#1e1b4b', fg: '#bae6fd', accent: '#38bdf8',
   });
@@ -997,7 +1056,7 @@ function buildGym() {
 }
 
 function buildSellStall() {
-  addFloor(SELL_POS.x, SELL_POS.z, 8, 8, [0x7c2d12, 0x57534e, 0x94a3b8][S.world - 1]);
+  addFloor(SELL_POS.x, SELL_POS.z, 8, 8, [0x7c2d12, 0x57534e, 0x94a3b8, 0x365314, 0x155e75][S.world - 1]);
   scene.add(mk(new THREE.CylinderGeometry(2, 2, 0.05, 32), glow(0x4ade80, 0.6), SELL_POS.x, 0.23, SELL_POS.z));
 
   const g = new THREE.Group();
@@ -1057,7 +1116,8 @@ function buildMachine(pos, base, accent, label) {
 }
 function buildMachines() {
   if (S.world >= 2) labM = buildMachine(LAB_POS, 0x3b0764, 0xc084fc, 'MUTATE');
-  if (S.world === 3) cleanM = buildMachine(CLEAN_POS, 0x064e3b, 0x34d399, 'CLEAN');
+  if (S.world >= 3) cleanM = buildMachine(CLEAN_POS, 0x064e3b, 0x34d399, 'CLEAN');
+  if (S.world === 5) pressM = buildMachine(PRESS_POS, 0x0e7490, 0x67e8f9, 'PRESS');
 }
 
 function buildPortal() {
@@ -1091,7 +1151,7 @@ function buildPlots() {
   BASE_CENTERS.forEach(([cx, cz], spot) => {
     const g = new THREE.Group();
     g.userData.plot = true;
-    const floorCol = [0x1e293b, 0x8b6f47, 0xcbd5e1][S.world - 1];
+    const floorCol = [0x1e293b, 0x8b6f47, 0xcbd5e1, 0x3f5a2a, 0x0e4a5c][S.world - 1];
     g.add(mk(new THREE.BoxGeometry(26, 0.1, 26), mat(floorCol, { roughness: 0.8 }), cx, 0.05, cz));
     const trimMat = mat(0x64748b, { roughness: 0.5, metalness: 0.3 });
     g.add(mk(new THREE.BoxGeometry(26.6, 0.25, 0.4), trimMat, cx, 0.2, cz - 13.2));
@@ -1115,6 +1175,9 @@ function buildPlots() {
     g.add(upSign);
     const nameSign = signPlane(signTex('OPEN PLOT', { bg: '#0f172a', fg: '#e2e8f0', accent: '#38bdf8' }), 5, 1.25);
     nameSign.position.set(cx, 2.4, cz - 13.6);
+    const nameBack = nameSign.clone();
+    nameBack.rotation.y = Math.PI;
+    g.add(nameBack);
     g.add(nameSign);
     g.visible = spot === 0;
     scene.add(g);
@@ -1291,8 +1354,489 @@ function refreshLadder() {
   scene.add(g);
 }
 
+// ---------- WORLD 4 · JUNGLE: vine seed, monsoon, scenery, lighting ----------
+// The way in: buy a VINE SEED in World 3, plant it on open ground outside the base, let it grow
+// for 90 seconds, then climb the vine tree (a 20 second climb, like the Sky Ladder).
+const SEED_POS = { x: -44, z: 30 };
+const SEED_DEF = { name: 'Vine Seed', cost: ECON.seedCost, inc: 0, color: 0x22c55e, geo: () => new THREE.SphereGeometry(0.45, 16, 12) };
+let vineMesh = null;
+let rainMesh = null;
+let monsoonClock = 0;          // seconds spent in World 4 on the surface (drives the monsoon cycle)
+let lastMonsoonOn = false;
+const monsoonOn = () => S.world === 4 && (monsoonClock % ECON.monsoonEvery) >= ECON.monsoonEvery - ECON.monsoonLength;
+const monsoonHud = document.createElement('div');
+monsoonHud.id = 'monsoonHud';
+Object.assign(monsoonHud.style, {
+  position: 'fixed', top: '14px', left: '50%', transform: 'translateX(-50%)', zIndex: 5,
+  padding: '6px 16px', borderRadius: '999px', background: 'rgba(6,36,24,0.82)', color: '#bbf7d0',
+  font: '600 13px system-ui, sans-serif', letterSpacing: '0.08em', display: 'none', pointerEvents: 'none',
+  border: '1px solid rgba(74,222,128,0.5)', whiteSpace: 'nowrap',
+});
+document.body.appendChild(monsoonHud);
+
+// Light presets per world: sky-coloured hemisphere light, ground bounce, and sun colour
+const WORLD_LIGHT = {
+  1: { sky: 0xffffff, ground: 0x3f6b2a, hemi: 0.8, sun: 0xfff4d6, sunI: 1.1 },
+  2: { sky: 0xffe4b5, ground: 0x9a6b3a, hemi: 0.9, sun: 0xffe2a8, sunI: 1.25 },
+  3: { sky: 0xf0f9ff, ground: 0xbae6fd, hemi: 0.95, sun: 0xfff7e0, sunI: 1.0 },
+  4: { sky: 0xb7e4c7, ground: 0x0b3d1d, hemi: 0.6, sun: 0xffe2a0, sunI: 0.8 },
+  5: { sky: 0x67e8f9, ground: 0x0c4a6e, hemi: 0.7, sun: 0x93c5fd, sunI: 0.6 },
+};
+function setWorldLighting(w) {
+  const L = WORLD_LIGHT[w] || WORLD_LIGHT[1];
+  hemi.color.setHex(L.sky);
+  hemi.groundColor.setHex(L.ground);
+  hemi.intensity = L.hemi;
+  sun.color.setHex(L.sun);
+  sun.intensity = L.sunI;
+}
+
+function seedMesh() {
+  const g = new THREE.Group();
+  g.add(mk(new THREE.SphereGeometry(0.45, 16, 12), glow(0x22c55e, 1.1)));
+  [0, 1].forEach(k => {
+    const leaf = mk(new THREE.ConeGeometry(0.2, 0.7, 6), mat(0x15803d), k ? 0.2 : -0.2, 0.55, 0);
+    leaf.rotation.z = k ? -0.5 : 0.5;
+    g.add(leaf);
+  });
+  return g;
+}
+
+// Vine tree: a trunk that rises with growth, a leafy crown, and hanging vines once half grown
+function buildVineTree(frac) {
+  const g = new THREE.Group();
+  const H = 3 + 40 * frac;
+  const bark = mat(0x5b3a1e, { roughness: 0.9 });
+  g.add(mk(new THREE.CylinderGeometry(0.35 + 0.35 * frac, 0.6 + 0.6 * frac, H, 12), bark, 0, H / 2, 0));
+  if (frac > 0.15) {
+    const leaf = mat(0x166534, { roughness: 0.8 });
+    const R = 1.5 + 3.5 * frac;
+    [[0, 0, 0, 1], [1.6, -0.6, 0.8, 0.75], [-1.5, -0.4, -0.9, 0.8], [0.5, -1, -1.8, 0.7], [-0.6, 0.2, 1.9, 0.65]]
+      .forEach(([x, y, z, s]) => g.add(mk(new THREE.IcosahedronGeometry(R * s, 1), leaf, x * R * 0.6, H + y * R * 0.4, z * R * 0.6)));
+    if (frac > 0.5) {
+      const vines = mat(0x15803d, { roughness: 0.6 });
+      for (let k = 0; k < 10; k++) {
+        const a = k / 10 * Math.PI * 2;
+        const len = (4 + (k % 3) * 2.5) * frac;
+        g.add(mk(new THREE.CylinderGeometry(0.06, 0.06, len, 5), vines, Math.cos(a) * R * 0.9, H - R * 0.2 - len / 2, Math.sin(a) * R * 0.9));
+      }
+    }
+  }
+  g.position.set(S.vine.x, 0, S.vine.z);
+  return g;
+}
+function refreshVine() {
+  if (vineMesh) { scene.remove(vineMesh); vineMesh = null; }
+  if (!S.vine || S.world !== 3 || zone !== 'surface') return;
+  const frac = Math.min(1, S.vine.grow / ECON.vineGrowSeconds);
+  vineMesh = buildVineTree(frac);
+  if (frac >= 1) {
+    const ring = mk(new THREE.TorusGeometry(2.6, 0.12, 10, 40), glow(0x86efac, 1.2), 0, 0.3, 0);
+    ring.rotation.x = Math.PI / 2;
+    vineMesh.add(ring);
+    vineMesh.userData.ring = ring;
+  }
+  scene.add(vineMesh);
+}
+function buildSeedStall() {
+  const b = building({
+    w: 9, h: 3.4, d: 4,
+    wall: 0x14532d, trim: 0x052e16, roof: 0x166534,
+    awning: [0x22c55e, 0xfef9c3],
+    sign: 'VINE SEED', bg: '#052e16', fg: '#bbf7d0', accent: '#4ade80',
+  });
+  b.position.set(SEED_POS.x, 0.2, SEED_POS.z);
+  scene.add(b);
+  scene.add(mk(new THREE.SphereGeometry(0.6, 16, 12), glow(0x22c55e, 1.0), SEED_POS.x, 1.3, SEED_POS.z + 3));
+}
+
+// Rain for the monsoon: one point cloud that follows the player
+function buildRain() {
+  const N = 900;
+  const pos = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    pos[i * 3] = (Math.random() * 2 - 1) * 30;
+    pos[i * 3 + 1] = Math.random() * 40;
+    pos[i * 3 + 2] = (Math.random() * 2 - 1) * 30;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  rainMesh = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xbfe3ff, size: 0.14, transparent: true, opacity: 0.6, depthWrite: false }));
+  rainMesh.frustumCulled = false;
+  rainMesh.visible = false;
+  scene.add(rainMesh);
+}
+
+// Monsoon: each cycle ends with a rainy stretch, and base income is multiplied while it rains
+function updateMonsoon(dt) {
+  if (S.world === 4 && zone === 'surface' && !tr.active) monsoonClock += dt;
+  const on = monsoonOn();
+  if (on !== lastMonsoonOn) {
+    lastMonsoonOn = on;
+    if (S.world === 4) {
+      applySky();
+      toast(on ? `MONSOON! Base income x${ECON.monsoonMult} for ${ECON.monsoonLength}s` : 'The monsoon passes', on ? '#60a5fa' : '#86efac');
+    }
+  }
+  if (rainMesh) {
+    rainMesh.visible = on && zone === 'surface' && !tr.active;
+    if (rainMesh.visible) {
+      rainMesh.position.set(player.position.x, player.position.y, player.position.z);
+      const attr = rainMesh.geometry.attributes.position;
+      const arr = attr.array;
+      for (let i = 1; i < arr.length; i += 3) { arr[i] -= 30 * dt; if (arr[i] < 0) arr[i] += 40; }
+      attr.needsUpdate = true;
+    }
+  }
+  const show = S.world === 4 && zone === 'surface' && !tr.active;
+  monsoonHud.style.display = show ? 'block' : 'none';
+  if (show) {
+    const c = monsoonClock % ECON.monsoonEvery;
+    const txt = on
+      ? `MONSOON · INCOME x${ECON.monsoonMult} · ${Math.ceil(ECON.monsoonEvery - c)}s LEFT`
+      : `NEXT MONSOON IN ${Math.ceil(ECON.monsoonEvery - ECON.monsoonLength - c)}s`;
+    if (monsoonHud.textContent !== txt) monsoonHud.textContent = txt;
+  }
+}
+
+// ----- Jungle scenery helpers -----
+function makeGrassTuft(x, z, s) {
+  const g = new THREE.Group();
+  const m = mat(0x4d7c0f, { roughness: 0.9 });
+  [-0.12, 0, 0.12].forEach(o => {
+    const b = mk(new THREE.ConeGeometry(0.04 * s, 0.5 * s, 4), m, o, 0.25 * s, 0);
+    b.rotation.z = o * -3;
+    g.add(b);
+  });
+  g.position.set(x, 0, z);
+  return g;
+}
+function makeFlowerPatch(x, z, r) {
+  const g = new THREE.Group();
+  const cols = [0xf472b6, 0xfacc15, 0xf97316, 0xa78bfa, 0xffffff];
+  for (let k = 0; k < 5; k++) {
+    const fx = (r() - 0.5) * 2.4, fz = (r() - 0.5) * 2.4;
+    g.add(mk(new THREE.CylinderGeometry(0.02, 0.02, 0.5, 4), mat(0x166534), fx, 0.25, fz));
+    g.add(mk(new THREE.SphereGeometry(0.1, 8, 6), mat(cols[Math.floor(r() * cols.length)]), fx, 0.55, fz));
+  }
+  g.position.set(x, 0, z);
+  return g;
+}
+function makeFern(x, z, s, r) {
+  const g = new THREE.Group();
+  const m = mat(r() < 0.5 ? 0x15803d : 0x22c55e, { roughness: 0.7, side: THREE.DoubleSide });
+  for (let k = 0; k < 7; k++) {
+    const a = k / 7 * Math.PI * 2;
+    const leaf = mk(new THREE.ConeGeometry(0.2 * s, 1.6 * s, 4), m, Math.cos(a) * 0.25 * s, 0.6 * s, Math.sin(a) * 0.25 * s);
+    leaf.rotation.set(Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9);
+    g.add(leaf);
+  }
+  g.position.set(x, 0, z);
+  return g;
+}
+function makeJungleTree(x, z, s, r) {
+  const g = new THREE.Group();
+  const bark = mat(0x4a3322, { roughness: 0.95 });
+  g.add(mk(new THREE.CylinderGeometry(0.45 * s, 0.8 * s, 9 * s, 12), bark, 0, 4.5 * s, 0));
+  for (let k = 0; k < 5; k++) {                       // buttress roots
+    const a = k / 5 * Math.PI * 2;
+    const root = mk(new THREE.BoxGeometry(0.25 * s, 1.6 * s, 0.9 * s), bark, Math.cos(a) * 0.75 * s, 0.6 * s, Math.sin(a) * 0.75 * s);
+    root.rotation.y = -a;
+    g.add(root);
+  }
+  const greens = [0x166534, 0x15803d, 0x1e7b3a, 0x0f5132, 0x22863f];
+  for (let k = 0; k < 7; k++) {                       // canopy clusters
+    const a = k / 7 * Math.PI * 2 + r() * 0.5;
+    const d = k === 0 ? 0 : 2.6 * s;
+    const rad = (2.4 + r() * 1.2) * s;
+    g.add(mk(new THREE.IcosahedronGeometry(rad, 1), mat(greens[k % greens.length], { roughness: 0.85 }),
+      k === 0 ? 0 : Math.cos(a) * d, 9.8 * s + (k % 2) * 0.8 * s, k === 0 ? 0 : Math.sin(a) * d));
+  }
+  const vineM = mat(0x14532d, { roughness: 0.7 });    // hanging vines
+  for (let k = 0; k < 8; k++) {
+    const a = r() * Math.PI * 2, d = (3 + r() * 2.5) * s, len = (4 + r() * 6) * s;
+    g.add(mk(new THREE.CylinderGeometry(0.05 * s, 0.05 * s, len, 5), vineM, Math.cos(a) * d, 8.5 * s - len / 2, Math.sin(a) * d));
+  }
+  g.position.set(x, 0, z);
+  return g;
+}
+function makeMudPool(x, z, rad) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad * 1.05, 0.08, 24), new THREE.MeshStandardMaterial({ color: 0x3b2716, roughness: 0.15, metalness: 0.2 }));
+  m.position.set(x, 0.05, z);
+  m.receiveShadow = true;
+  return m;
+}
+function makeTemple(x, z) {
+  const g = new THREE.Group();
+  const stone = mat(0x6b7280, { roughness: 0.95 });
+  const moss = mat(0x3f6212, { roughness: 1 });
+  [16, 12, 8].forEach((w, i) => g.add(mk(new THREE.BoxGeometry(w, 3.2, w), i % 2 ? stone : moss, 0, 1.6 + i * 3.2, 0)));
+  for (let k = 0; k < 5; k++) g.add(mk(new THREE.BoxGeometry(5, (5 - k) * 0.4, 1), stone, 0, (5 - k) * 0.2, 8.5 + k));
+  g.add(mk(new THREE.BoxGeometry(3, 2.2, 3), mat(0x78350f), 0, 10.7, 0));
+  g.add(mk(new THREE.SphereGeometry(0.6, 16, 12), glow(0xfacc15, 1.2), 0, 12.3, 0));
+  g.position.set(x, 0.2, z);
+  return g;
+}
+function buildMeadowScenery(r) {
+  for (let i = 0; i < 140; i++) {
+    const x = (r() * 2 - 1) * 84, z = (r() * 2 - 1) * 84;
+    if (blocked(x, z, 2)) continue;
+    scene.add(i % 3 === 0 ? makeFlowerPatch(x, z, r) : makeGrassTuft(x, z, 0.8 + r() * 0.6));
+  }
+}
+function buildDesertScenery(r) {
+  for (let i = 0; i < 60; i++) {
+    const x = (r() * 2 - 1) * 84, z = (r() * 2 - 1) * 84;
+    if (blocked(x, z, 2)) continue;
+    scene.add(makeRock(x, z, 0.4 + r() * 0.5, 0xd6b98c));
+  }
+}
+function buildCloudlandScenery(r) {
+  for (let i = 0; i < 16; i++) {                       // floating sky islands, out of reach
+    const x = (r() * 2 - 1) * 84, z = (r() * 2 - 1) * 84;
+    if (blocked(x, z, 6)) continue;
+    const isl = new THREE.Group();
+    isl.add(mk(new THREE.CylinderGeometry(4 + r() * 3, 2.2, 2.2, 14), mat(0x86efac, { roughness: 0.9 }), 0, 0, 0));
+    isl.add(mk(new THREE.ConeGeometry(3.2, 4, 10), mat(0xbae6fd, { roughness: 1 }), 0, -3, 0));
+    isl.add(mk(new THREE.SphereGeometry(0.9, 12, 10), glow(0xfef08a, 0.8), 0, 1.9, 0));
+    isl.position.set(x, 24 + r() * 22, z);
+    scene.add(isl);
+  }
+  for (let i = 0; i < 30; i++) {                       // low cloud banks on the ground
+    const x = (r() * 2 - 1) * 84, z = (r() * 2 - 1) * 84;
+    if (blocked(x, z, 3)) continue;
+    scene.add(makePuff(x, 0.4, z, 2.4 + r() * 1.6));
+  }
+}
+function buildJungleScenery(r) {
+  for (let i = 0; i < 60; i++) {
+    const x = (r() * 2 - 1) * 86, z = (r() * 2 - 1) * 86;
+    if (blocked(x, z, 4)) continue;
+    scene.add(makeJungleTree(x, z, 0.8 + r() * 1.1, r));
+    if (i % 2) scene.add(makeFern(x + 1.5, z + 1, 0.9 + r() * 0.5, r));
+  }
+  for (let i = 0; i < 9; i++) {
+    const x = (r() * 2 - 1) * 80, z = (r() * 2 - 1) * 80;
+    if (!blocked(x, z, 6)) scene.add(makeMudPool(x, z, 3 + r() * 3));
+  }
+  scene.add(makeTemple(-64, -64));
+}
+
+// ----- World 4 shapes (harder than World 3, costs and income climb faster) -----
+const SHAPES_W4_NEW = [
+  { name: 'Vine Spiral', cost: 6e21, inc: 1.5e20, color: 0x22c55e, geo: () => new THREE.TorusKnotGeometry(0.5, 0.14, 80, 10, 2, 3) },
+  { name: 'Leaf Pyramid', cost: 2e22, inc: 4e20, color: 0x84cc16, geo: () => new THREE.ConeGeometry(0.9, 1.6, 4) },
+  { name: 'Mossy Monolith', cost: 6e22, inc: 1.1e21, color: 0x4d7c0f, geo: () => new THREE.BoxGeometry(1, 2, 1) },
+  { name: 'Fern Crystal', cost: 2e23, inc: 3.2e21, color: 0x2dd4bf, geo: () => new THREE.OctahedronGeometry(1.05) },
+  { name: 'Toucan Gem', cost: 6e23, inc: 9e21, color: 0xf97316, geo: () => new THREE.DodecahedronGeometry(0.85) },
+  { name: 'Idol Totem', cost: 2e24, inc: 2.6e22, color: 0xb45309, geo: () => new THREE.CylinderGeometry(0.6, 0.8, 2, 6) },
+  { name: 'Jaguar Eye', cost: 6e24, inc: 7.5e22, color: 0xfacc15, geo: () => new THREE.SphereGeometry(0.9, 24, 24) },
+  { name: 'Serpent Coil', cost: 2e25, inc: 2.2e23, color: 0x10b981, geo: () => new THREE.TorusKnotGeometry(0.55, 0.15, 96, 12, 3, 5) },
+  { name: 'Temple Sun', cost: 6e25, inc: 6.5e23, color: 0xfde047, geo: () => new THREE.CylinderGeometry(0.9, 0.9, 0.5, 32) },
+  { name: 'Canopy Orb', cost: 2e26, inc: 2e24, color: 0x059669, geo: () => new THREE.IcosahedronGeometry(1, 2) },
+  { name: 'Spore Core', cost: 6e26, inc: 6e24, color: 0xa3e635, geo: () => new THREE.DodecahedronGeometry(1, 1) },
+  { name: 'World Tree Heart', cost: 2e27, inc: 2e25, color: 0x166534, geo: () => new THREE.TorusKnotGeometry(0.7, 0.2, 128, 16, 2, 7) },
+];
+const SHAPES_W4 = [...SHAPES_W3, ...SHAPES_W4_NEW];
+
+// ----- World 4 dumbbells (the same ladder of heads, with three new ones: leaf, bloom, fang, idol) -----
+const DBS_W4_NEW = [
+  { name: 'Vine Grip 6Sx', cost: 6e21, power: 60000, head: 'leaf', color: 0x16a34a, glow: 0x86efac },
+  { name: 'Fern Blade 20Sx', cost: 2e22, power: 90000, head: 'leaf', color: 0x65a30d, glow: 0xbef264 },
+  { name: 'Toucan Beak 60Sx', cost: 6e22, power: 130000, head: 'fang', color: 0xf97316, glow: 0xfde047 },
+  { name: 'Idol Stone 200Sx', cost: 2e23, power: 190000, head: 'idol', color: 0x92400e, glow: 0xfbbf24 },
+  { name: 'Jaguar Fang 600Sx', cost: 6e23, power: 280000, head: 'fang', color: 0x111827, glow: 0xfacc15 },
+  { name: 'Bloom Crown 2Qa', cost: 2e24, power: 400000, head: 'bloom', color: 0xec4899, glow: 0xfda4af },
+  { name: 'Serpent Coil 6Qa', cost: 6e24, power: 600000, head: 'vortex', color: 0x0d9488, glow: 0x5eead4 },
+  { name: 'Temple Gold 20Qa', cost: 2e25, power: 900000, head: 'pyramid', color: 0xfacc15, glow: 0xfef08a, metal: 0.9 },
+  { name: 'Spore Engine 60Qa', cost: 6e25, power: 1300000, head: 'gear', color: 0x365314, glow: 0xa3e635, metal: 0.8 },
+  { name: 'Canopy Titan 200Qa', cost: 2e26, power: 2000000, head: 'block', color: 0x14532d, glow: 0x4ade80, metal: 0.7 },
+  { name: 'Ancient Idol 600Qa', cost: 6e26, power: 3000000, head: 'idol', color: 0x78350f, glow: 0xfde68a },
+  { name: 'World Tree Heart 2Qi', cost: 2e27, power: 5000000, head: 'core', color: 0x22c55e, glow: 0xffffff },
+];
+const DBS_W4 = [...DBS_W3, ...DBS_W4_NEW];
+
+// Climb source: the Sky Ladder (World 2 to 3) or the vine tree (World 3 to 4)
+const climbSource = () => (tr.data && tr.data.from === 'vine' ? S.vine : S.ladder);
+const climbName = () => (tr.data && tr.data.from === 'vine' ? 'CLIMBING THE VINE TREE' : 'CLIMBING THE SKY LADDER');
+
+// ---------- WORLD 5 · ABYSS: diving bell, pressure press, underwater scenery ----------
+// The way in is not a climb: buy a Diving Bell in World 4, place it on open ground, and dive into
+// the sinkhole it makes. Inside the Abyss, the Pressure Press machine makes shapes bigger.
+const BELL_SHOP_POS = { x: 40, z: 36 };
+const PRESS_POS = { x: 24, z: 30 };
+const BELL_DEF = { name: 'Diving Bell', cost: ECON.bellCost, inc: 0, color: 0x67e8f9, geo: () => new THREE.SphereGeometry(0.5, 16, 12) };
+let bellMesh = null;
+let pressM = null;
+let bubbleMesh = null;
+const uwAnim = [];             // underwater animation callbacks: fn(now)
+
+function bellItemMesh() {
+  const g = new THREE.Group();
+  g.add(mk(new THREE.SphereGeometry(0.45, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.5, roughness: 0.05 }), 0, 0.2, 0));
+  g.add(mk(new THREE.TorusGeometry(0.45, 0.06, 8, 28), glow(0x67e8f9, 1.2), 0, 0, 0)).rotation.x = Math.PI / 2;
+  return g;
+}
+
+// A sinkhole in World 4: a dark pit with a glowing rim and a glass dome that slowly turns
+function refreshBell() {
+  if (bellMesh) { scene.remove(bellMesh); bellMesh = null; }
+  if (!S.bell || S.world !== 4 || zone !== 'surface') return;
+  const g = new THREE.Group();
+  g.position.set(S.bell.x, 0, S.bell.z);
+  g.add(mk(new THREE.CylinderGeometry(2.4, 2.4, 0.1, 32), new THREE.MeshStandardMaterial({ color: 0x0c1a2a, roughness: 0.4 }), 0, 0.06, 0));
+  const rim = mk(new THREE.TorusGeometry(2.5, 0.12, 10, 40), glow(0x67e8f9, 1.2), 0, 0.15, 0);
+  rim.rotation.x = Math.PI / 2;
+  g.add(rim);
+  const dome = mk(new THREE.SphereGeometry(0.7, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.45, roughness: 0.05 }), 0, 1.4, 0);
+  g.add(dome);
+  g.userData.dome = dome;
+  bellMesh = g;
+  scene.add(g);
+}
+function buildDivingStall() {
+  const b = building({
+    w: 9, h: 3.4, d: 4,
+    wall: 0x155e75, trim: 0x083344, roof: 0x0e7490,
+    awning: [0x22d3ee, 0xecfeff],
+    sign: 'DIVING BELL', bg: '#083344', fg: '#cffafe', accent: '#22d3ee',
+  });
+  b.position.set(BELL_SHOP_POS.x, 0.2, BELL_SHOP_POS.z);
+  scene.add(b);
+  scene.add(mk(new THREE.SphereGeometry(0.6, 16, 12), glow(0x67e8f9, 1.0), BELL_SHOP_POS.x, 1.3, BELL_SHOP_POS.z + 3));
+}
+
+// Bubbles that rise around the player under the water
+function buildBubbles() {
+  const N = 500;
+  const pos = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    pos[i * 3] = (Math.random() * 2 - 1) * 30;
+    pos[i * 3 + 1] = Math.random() * 40;
+    pos[i * 3 + 2] = (Math.random() * 2 - 1) * 30;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  bubbleMesh = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xe0f7ff, size: 0.2, transparent: true, opacity: 0.7, depthWrite: false }));
+  bubbleMesh.frustumCulled = false;
+  bubbleMesh.visible = false;
+  scene.add(bubbleMesh);
+}
+function updateUnderwater(dt, now) {
+  if (bubbleMesh) {
+    bubbleMesh.visible = S.world === 5 && zone === 'surface' && !tr.active;
+    if (bubbleMesh.visible) {
+      bubbleMesh.position.set(player.position.x, player.position.y, player.position.z);
+      const arr = bubbleMesh.geometry.attributes.position.array;
+      for (let i = 1; i < arr.length; i += 3) { arr[i] += 2.5 * dt; if (arr[i] > 40) arr[i] -= 40; }
+      bubbleMesh.geometry.attributes.position.needsUpdate = true;
+    }
+  }
+  if (bellMesh && bellMesh.userData.dome) bellMesh.userData.dome.rotation.y = now / 1500;
+  for (const f of uwAnim) f(now);
+}
+
+// ----- Underwater scenery -----
+function makeCoral(x, z, s, r) {
+  const g = new THREE.Group();
+  const cols = [0xf472b6, 0xfb7185, 0xf97316, 0xa78bfa, 0x2dd4bf];
+  for (let k = 0; k < 4; k++) {
+    const h = (1.2 + r() * 2.2) * s;
+    const b = mk(new THREE.ConeGeometry(0.35 * s, h, 6), mat(cols[Math.floor(r() * cols.length)], { roughness: 0.6 }),
+      (r() - 0.5) * 1.2 * s, h / 2, (r() - 0.5) * 1.2 * s);
+    b.rotation.z = (r() - 0.5) * 0.6;
+    g.add(b);
+  }
+  g.position.set(x, 0, z);
+  return g;
+}
+function makeKelp(x, z, s, r) {
+  const g = new THREE.Group();
+  const m = mat(0x15803d, { roughness: 0.7 });
+  const H = (8 + r() * 6) * s;
+  const N = 5;
+  const segs = [];
+  for (let k = 0; k < N; k++) {
+    const seg = mk(new THREE.CylinderGeometry(0.22 * s, 0.26 * s, H / N, 6), m, 0, H / N * (k + 0.5), 0);
+    g.add(seg);
+    segs.push(seg);
+  }
+  g.position.set(x, 0, z);
+  const ph = r() * 6;
+  uwAnim.push(now => {
+    segs.forEach((seg, k) => { seg.rotation.z = Math.sin(now / 900 + ph + k * 0.5) * 0.04 * (k + 1); seg.rotation.x = Math.cos(now / 1100 + ph + k * 0.4) * 0.03 * (k + 1); });
+  });
+  return g;
+}
+function makeLightShaft(x, z) {
+  const m = new THREE.Mesh(new THREE.ConeGeometry(6, 40, 16, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xbef8ff, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false, fog: false }));
+  m.position.set(x, 20, z);
+  return m;
+}
+function makeWreck(x, z) {
+  const g = new THREE.Group();
+  const wood = mat(0x5b3a1e, { roughness: 0.95 });
+  g.add(mk(new THREE.BoxGeometry(12, 3, 4), wood, 0, 1.5, 0));
+  g.add(mk(new THREE.BoxGeometry(3, 2, 3), wood, 2, 4, 0));
+  g.add(mk(new THREE.CylinderGeometry(0.15, 0.15, 10, 8), wood, -2, 6, 0));
+  g.add(mk(new THREE.BoxGeometry(1.4, 1.4, 1.4), mat(0x78350f), -4, 0.7, 2));
+  g.rotation.z = 0.25;
+  g.position.set(x, 0, z);
+  return g;
+}
+function buildUnderwaterScenery(r) {
+  for (let i = 0; i < 80; i++) {
+    const x = (r() * 2 - 1) * 84, z = (r() * 2 - 1) * 84;
+    if (blocked(x, z, 3)) continue;
+    const v = r();
+    if (v < 0.35) scene.add(makeCoral(x, z, 0.8 + r() * 0.9, r));
+    else if (v < 0.75) scene.add(makeKelp(x, z, 0.8 + r() * 0.6, r));
+    else scene.add(makeRock(x, z, 0.8 + r() * 0.8, 0x64748b));
+  }
+  for (let i = 0; i < 6; i++) scene.add(makeLightShaft((r() * 2 - 1) * 70, (r() * 2 - 1) * 70));
+  scene.add(makeWreck(-70, -30));
+}
+
+// ----- World 5 shapes (added after the World 4 shapes) -----
+const SHAPES_W5_NEW = [
+  { name: 'Abyssal Coral', cost: 6e27, inc: 1.5e26, color: 0xf472b6, geo: () => new THREE.DodecahedronGeometry(0.9, 1) },
+  { name: 'Pearl Sphere', cost: 2e28, inc: 5e26, color: 0xfef3c7, geo: () => new THREE.SphereGeometry(0.9, 24, 24) },
+  { name: 'Kelp Helix', cost: 6e28, inc: 1.5e27, color: 0x16a34a, geo: () => new THREE.TorusKnotGeometry(0.5, 0.14, 96, 12, 2, 5) },
+  { name: 'Anglerfish Lure', cost: 2e29, inc: 5e27, color: 0x0ea5e9, geo: () => new THREE.OctahedronGeometry(1.0) },
+  { name: 'Trench Crystal', cost: 6e29, inc: 1.5e28, color: 0x67e8f9, geo: () => new THREE.OctahedronGeometry(1.1) },
+  { name: 'Sea Serpent Coil', cost: 2e30, inc: 5e28, color: 0x10b981, geo: () => new THREE.TorusKnotGeometry(0.6, 0.16, 120, 14, 3, 4) },
+  { name: 'Leviathan Core', cost: 6e30, inc: 1.5e29, color: 0x1d4ed8, geo: () => new THREE.IcosahedronGeometry(1.0, 1) },
+  { name: 'Sunken Crown', cost: 2e31, inc: 5e29, color: 0xfacc15, geo: () => new THREE.ConeGeometry(0.9, 1.8, 6) },
+  { name: 'Abyssal Gear', cost: 6e31, inc: 1.5e30, color: 0x64748b, geo: () => new THREE.TorusGeometry(0.7, 0.2, 12, 24) },
+  { name: 'Nautilus Spire', cost: 2e32, inc: 5e30, color: 0xfbbf24, geo: () => new THREE.ConeGeometry(0.7, 2.4, 10) },
+  { name: 'Pressure Pearl', cost: 6e32, inc: 1.5e31, color: 0xe0f2fe, geo: () => new THREE.SphereGeometry(1.0, 32, 32) },
+  { name: 'Poseidon Heart', cost: 2e33, inc: 5e31, color: 0x0f766e, geo: () => new THREE.TorusKnotGeometry(0.7, 0.2, 128, 16, 2, 7) },
+];
+const SHAPES_W5 = [...SHAPES_W4, ...SHAPES_W5_NEW];
+
+// ----- World 5 dumbbells (added after the World 4 dumbbells) -----
+const DBS_W5_NEW = [
+  { name: 'Coral Clam 6Oc', cost: 6e27, power: 6e6, head: 'nautilus', color: 0xf472b6, glow: 0xfbcfe8 },
+  { name: 'Pearl Grip 20Oc', cost: 2e28, power: 9e6, head: 'pearl', color: 0xfef3c7, glow: 0xffffff },
+  { name: 'Urchin Maul 60Oc', cost: 6e28, power: 1.4e7, head: 'urchin', color: 0x1f2937, glow: 0xa855f7 },
+  { name: 'Nautilus Spin 200Oc', cost: 2e29, power: 2e7, head: 'nautilus', color: 0xfbbf24, glow: 0xfde68a },
+  { name: 'Anglerfish 600Oc', cost: 6e29, power: 3e7, head: 'fang', color: 0x0ea5e9, glow: 0x67e8f9 },
+  { name: 'Trench Core 2No', cost: 2e30, power: 5e7, head: 'core', color: 0x0c4a6e, glow: 0x22d3ee },
+  { name: 'Sea Serpent 6No', cost: 6e30, power: 8e7, head: 'vortex', color: 0x10b981, glow: 0x6ee7b7 },
+  { name: 'Kraken Ring 20No', cost: 2e31, power: 1.2e8, head: 'ring', color: 0x6d28d9, glow: 0xc4b5fd },
+  { name: 'Leviathan Gear 60No', cost: 6e31, power: 2e8, head: 'gear', color: 0x334155, glow: 0x67e8f9, metal: 0.8 },
+  { name: 'Sunken Crown 200No', cost: 2e32, power: 3e8, head: 'pyramid', color: 0xfacc15, glow: 0xfef08a, metal: 0.9 },
+  { name: 'Abyss Heart 600No', cost: 6e32, power: 5e8, head: 'urchin', color: 0x111827, glow: 0x67e8f9 },
+  { name: 'Poseidon 2Dc', cost: 2e33, power: 9e8, head: 'core', color: 0x0d9488, glow: 0xfef08a },
+];
+const DBS_W5 = [...DBS_W4, ...DBS_W5_NEW];
+
+// ----- Underwater critters -----
+// (kinds are added to CRITTER_KINDS for World 5 and handled in makeCritter)
+
 // ---------- CRITTERS (small wandering creatures) ----------
-const CRITTER_KINDS = { 1: ['rabbit', 'bird', 'butterfly'], 2: ['lizard', 'beetle', 'bird'], 3: ['bird', 'butterfly', 'sparkle'] };
+const CRITTER_KINDS = { 1: ['rabbit', 'bird', 'butterfly'], 2: ['lizard', 'beetle', 'bird'], 3: ['bird', 'butterfly', 'sparkle'], 4: ['frog', 'toucan', 'butterfly'], 5: ['jellyfish', 'fish', 'crab'] };
 let critterTimer = 3;
 function makeCritter(kind) {
   const g = new THREE.Group();
@@ -1329,6 +1873,36 @@ function makeCritter(kind) {
     case 'beetle':
       add(new THREE.SphereGeometry(0.08, 10, 8), 0xb45309, 0, 0.06, 0);
       c.speed = 0.9; break;
+    case 'frog':
+      add(new THREE.SphereGeometry(0.12, 10, 8), 0x22c55e, 0, 0.1, 0);
+      add(new THREE.SphereGeometry(0.04, 6, 6), 0xfef08a, -0.05, 0.2, 0.07);
+      add(new THREE.SphereGeometry(0.04, 6, 6), 0xfef08a, 0.05, 0.2, 0.07);
+      c.hop = true; c.speed = 1.4; break;
+    case 'toucan': {
+      add(new THREE.SphereGeometry(0.08, 10, 8), 0x111827, 0, 0, 0);
+      add(new THREE.BoxGeometry(0.12, 0.05, 0.05), 0xf97316, 0.13, 0.02, 0);
+      const wl = mk(new THREE.BoxGeometry(0.2, 0.02, 0.08), mat(0x1f2937), -0.12, 0.02, 0);
+      const wr = mk(new THREE.BoxGeometry(0.2, 0.02, 0.08), mat(0x1f2937), 0.12, 0.02, 0);
+      g.add(wl, wr);
+      c.wings = [wl, wr]; c.flying = true; c.baseY = 3 + Math.random() * 2.5; c.speed = 3.6; break;
+    }
+    case 'jellyfish': {
+      c.jelly = mk(new THREE.SphereGeometry(0.16, 12, 8), mat(0xc4b5fd, { transparent: true, opacity: 0.7, roughness: 0.3 }), 0, 0.2, 0);
+      g.add(c.jelly);
+      for (let k = 0; k < 4; k++) add(new THREE.CylinderGeometry(0.01, 0.01, 0.3, 4), 0xe9d5ff, -0.08 + k * 0.05, -0.05, 0);
+      c.flying = true; c.baseY = 1.5 + Math.random() * 2.5; c.speed = 0.8; break;
+    }
+    case 'fish': {
+      add(new THREE.SphereGeometry(0.1, 10, 8), 0xf59e0b, 0, 0, 0);
+      add(new THREE.ConeGeometry(0.06, 0.12, 4), 0xf59e0b, -0.14, 0, 0);
+      c.flying = true; c.baseY = 1.5 + Math.random() * 2.5; c.speed = 2.4; break;
+    }
+    case 'crab': {
+      add(new THREE.BoxGeometry(0.22, 0.1, 0.16), 0xef4444, 0, 0.05, 0);
+      add(new THREE.SphereGeometry(0.035, 6, 6), 0xfef08a, -0.05, 0.12, 0.05);
+      add(new THREE.SphereGeometry(0.035, 6, 6), 0xfef08a, 0.05, 0.12, 0.05);
+      c.speed = 0.9; break;
+    }
     case 'sparkle': {
       const sm = mk(new THREE.SphereGeometry(0.05, 8, 6), glow(0xfef08a, 1.8), 0, 0, 0);
       g.add(sm);
@@ -1387,6 +1961,7 @@ function updateCritters(dt, now) {
       else c.wings.forEach((w, k) => { w.rotation.z = (k ? -1 : 1) * Math.sin(t * 20) * 0.7; });
     }
     if (c.spark) c.spark.material.emissiveIntensity = 1.2 + Math.sin(t * 9) * 0.8;
+    if (c.jelly) c.jelly.scale.y = 1 + Math.sin(t * 3) * 0.2;
     const s = Math.min(1, Math.max(0.01, c.life));
     c.g.scale.setScalar(0.9 * s);
     if (c.life <= 0) {
@@ -1398,7 +1973,8 @@ function updateCritters(dt, now) {
 
 function buildWorld() {
   const w = S.world;
-  const kind = w === 1 ? 'grass' : w === 2 ? 'sand' : 'cloud';
+  setWorldLighting(w);
+  const kind = w === 1 ? 'grass' : w === 2 ? 'sand' : w === 4 ? 'jungle' : w === 5 ? 'reef' : 'cloud';
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_BOUND * 2 + 40, WORLD_BOUND * 2 + 40), new THREE.MeshStandardMaterial({ map: tiledGround(kind), roughness: 0.95 }));
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
@@ -1416,8 +1992,12 @@ function buildWorld() {
     } else if (w === 2) {
       if (v < 0.12) scene.add(makeCactus(x, z, 0.8 + r() * 0.7));
       else if (v < 0.3) scene.add(makeRock(x, z, s, 0xc2a078));
-    } else {
+    } else if (w === 3) {
       if (v < 0.5) scene.add(makePuff(x, 1.0, z, 0.8 + r() * 0.6));
+    } else if (w === 4) {
+      if (v < 0.5) scene.add(makeJungleTree(x, z, 0.9 + r() * 0.9, r));
+      else if (v < 0.78) scene.add(makeFern(x, z, 0.8 + r() * 0.6, r));
+      else if (v < 0.86) scene.add(makeRock(x, z, s, 0x4d7c0f));
     }
   }
   if (w === 2) {
@@ -1436,9 +2016,13 @@ function buildWorld() {
     }
   }
 
-  addFloor(SHAPE_STORE_POS.x, SHAPE_STORE_POS.z, 65, 30, [0xd97706, 0xc9a66b, 0xbae6fd][w - 1]);
-  addFloor(DB_STORE_POS.x, DB_STORE_POS.z, 50, 24, [0x059669, 0xb8895a, 0x7dd3fc][w - 1]);
-  addFloor(GYM_POS.x, GYM_POS.z, 20, 20, [0x1e1b4b, 0xa87c4d, 0xbae6fd][w - 1]);
+  if (w === 1) buildMeadowScenery(r);
+  if (w === 2) buildDesertScenery(r);
+  if (w === 4) buildJungleScenery(r);
+  if (w === 5) buildUnderwaterScenery(r);
+  addFloor(SHAPE_STORE_POS.x, SHAPE_STORE_POS.z, 65, 30, [0xd97706, 0xc9a66b, 0xbae6fd, 0x14532d, 0x0e4a5c][w - 1]);
+  addFloor(DB_STORE_POS.x, DB_STORE_POS.z, 50, 24, [0x059669, 0xb8895a, 0x7dd3fc, 0x166534, 0x0c4a6e][w - 1]);
+  addFloor(GYM_POS.x, GYM_POS.z, 20, 20, [0x1e1b4b, 0xa87c4d, 0xbae6fd, 0x3f6212, 0x164e63][w - 1]);
 
   buildShapeStore();
   buildDumbbellStore();
@@ -1455,6 +2039,10 @@ function buildWorld() {
   }
 
   [[-42, -30], [32, -30], [-42, -14], [-14, -10], [34, -10], [64, -36]].forEach(([x, z]) => lamp(x, z));
+  if (w === 3) { buildCloudlandScenery(r); buildSeedStall(); refreshVine(); }
+  if (w === 4) { buildRain(); buildDivingStall(); refreshBell(); }
+  if (w === 5) buildBubbles();
+  buildDimension();
   refreshAll(false);
 }
 
@@ -1478,6 +2066,12 @@ function clearWorld() {
   ugAnim.length = 0;
   critters.length = 0;
   plots.length = 0;
+  vineMesh = null;
+  rainMesh = null;
+  bellMesh = null;
+  pressM = null;
+  bubbleMesh = null;
+  uwAnim.length = 0;
 }
 
 // ---------- DUMBBELL BUILDER ----------
@@ -1552,6 +2146,37 @@ function makeHead(type, m, glowMat) {
         A(new THREE.BoxGeometry(0.1, 0.1, 0.1), G, 0, Math.sin(a) * 0.3, Math.cos(a) * 0.3);
       }
       break;
+    case 'nautilus':
+      A(new THREE.TorusGeometry(0.26, 0.08, 10, 24), m);
+      A(new THREE.TorusGeometry(0.14, 0.05, 8, 20), G, 0, 0, 0);
+      break;
+    case 'pearl':
+      A(new THREE.SphereGeometry(0.2, 18, 14), m);
+      A(new THREE.TorusGeometry(0.3, 0.03, 8, 28), G, 0, 0, 0, Math.PI / 2, 0, 0);
+      break;
+    case 'urchin':
+      A(new THREE.SphereGeometry(0.18, 14, 12), m);
+      for (let k = 0; k < 10; k++) {
+        const a = k / 10 * Math.PI * 2;
+        A(new THREE.ConeGeometry(0.04, 0.18, 4), G, Math.cos(a) * 0.24, Math.sin(a) * 0.24, 0, 0, 0, Math.PI / 2 - a);
+      }
+      break;
+    case 'leaf':
+      A(new THREE.ConeGeometry(0.22, 0.5, 6), m, 0, 0, 0, Math.PI / 2, 0, 0);
+      if (glowMat) A(new THREE.BoxGeometry(0.02, 0.44, 0.02), G, 0, 0, 0);
+      break;
+    case 'bloom':
+      A(new THREE.SphereGeometry(0.08, 12, 10), G);
+      for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; A(new THREE.SphereGeometry(0.1, 10, 8), m, Math.cos(a) * 0.18, Math.sin(a) * 0.18, 0); }
+      break;
+    case 'fang':
+      A(new THREE.ConeGeometry(0.16, 0.5, 6), m, 0, 0, 0, Math.PI, 0, 0);
+      A(new THREE.SphereGeometry(0.05, 8, 8), G, 0, -0.26, 0);
+      break;
+    case 'idol':
+      A(new THREE.BoxGeometry(0.28, 0.42, 0.28), m);
+      A(new THREE.SphereGeometry(0.1, 10, 8), G, 0, 0.3, 0);
+      break;
     case 'cloud':
       A(new THREE.SphereGeometry(0.16, 14, 12), m, -0.08, 0.04, 0);
       A(new THREE.SphereGeometry(0.2, 14, 12), m, 0.04, 0.08, 0);
@@ -1581,6 +2206,7 @@ function buildDumbbell(db) {
 }
 
 function shapeMesh(item, hideMutation = false) {
+  if (item.special && item.special !== 'ladder') return specialMesh(item);
   const def = shapeDef(item);
   const m = hideMutation ? null : mutMeta(item);
   const material = new THREE.MeshStandardMaterial({
@@ -1657,6 +2283,7 @@ function setMachineItem(m, item) {
 function refreshMachines() {
   setMachineItem(labM, S.labJob ? S.labJob.item : null);
   setMachineItem(cleanM, S.cleanJob ? S.cleanJob.item : null);
+  setMachineItem(pressM, S.pressJob ? S.pressJob.item : null);
 }
 function refreshPortal() {
   if (!portal) return;
@@ -1698,6 +2325,7 @@ function refreshPlotSpot(spot) {
       const sp = slotWorld(spot, i);
       const m = shapeMesh(data.slots[i]);
       m.position.set(sp.x, 0.6 * visScale(data.slots[i].scale) + 0.2, sp.z);
+      m.userData.baseY = m.position.y;
       p.group.add(m);
       p.shapes[i] = m;
     }
@@ -1722,13 +2350,14 @@ function refreshAllPlots() {
 
 // Hides surface objects while underground and hides underground objects on the surface
 function applyZoneVisibility() {
-  const under = zone === 'under';
+  const surf = zone === 'surface';
   scene.children.forEach(c => {
     if (c === player || c === sun || c.isLight || c === remoteGroup) return;
     if (c.userData.plot) return;
-    c.visible = c.userData.ug ? under : !under;
+    const tag = c.userData.ug ? 'under' : c.userData.dim ? 'dim' : 'surface';
+    c.visible = tag === zone;
   });
-  plots.forEach(p => { p.group.visible = !under && (p.spot === 0 || mpActive()); });
+  plots.forEach(p => { p.group.visible = surf && (p.spot === 0 || mpActive()); });
 }
 
 function refreshAll(save = true) {
@@ -1741,9 +2370,11 @@ function refreshAll(save = true) {
   refreshMachines();
   refreshPortal();
   refreshLadder();
+  refreshVine();
+  refreshBell();
   renderInventory();
   updateHud();
-  applyZoneVisibility();
+  refreshPortalsScene();
   if (mpActive()) net.baseDirty = true;
   if (save) saveState();
 }
@@ -1834,9 +2465,9 @@ function updateHud() {
   $('multLabel').textContent = rebirthMult().toFixed(1) + 'x';
   $('rebirthCount').textContent = S.rebirths;
   $('dbName').textContent = dbList()[S.dumbbell].name;
-  $('worldName').textContent = ['World 1 · Grasslands', 'World 2 · Sandlands', 'World 3 · Cloudland'][S.world - 1];
+  $('worldName').textContent = ['World 1 · Grasslands', 'World 2 · Sandlands', 'World 3 · Cloudland', 'World 4 · Jungle', 'World 5 · Abyss'][S.world - 1];
 
-  const goal = S.world === 1 ? ECON.portalGoal : S.world === 2 ? ECON.undergroundUnlock : 1e21;
+  const goal = S.world === 1 ? ECON.portalGoal : S.world === 2 ? ECON.undergroundUnlock : ECON.seedCost;
   const frac = Math.min(1, S.money / goal);
   $('goalBar').style.width = (frac * 100).toFixed(2) + '%';
   if (S.world === 1) {
@@ -1844,8 +2475,14 @@ function updateHud() {
   } else if (S.world === 2) {
     $('goalText').textContent = S.ladder ? 'SKY LADDER PLACED · CLIMB IT' :
       (S.undergroundUnlocked ? 'UNDERGROUND OPEN · BUY THE SKY LADDER' : 'UNDERGROUND AT 20Qa · ' + (frac * 100).toFixed(1) + '%');
+  } else if (S.world === 3) {
+    $('goalText').textContent = S.vine
+      ? (S.vine.grow >= ECON.vineGrowSeconds ? 'VINE TREE GROWN · CLIMB IT' : 'VINE TREE GROWING ' + Math.floor(S.vine.grow) + 's / ' + ECON.vineGrowSeconds + 's')
+      : (S.seedSold ? 'VINE SEED IN BACKPACK · PLANT IT' : 'VINE SEED STALL · ' + fmt(ECON.seedCost));
+  } else if (S.world === 4) {
+    $('goalText').textContent = S.bell ? 'DIVING SINKHOLE READY · DIVE IN' : (S.bellSold ? 'DIVING BELL IN BACKPACK · PLACE IT' : 'DIVING BELL STALL · ' + fmt(ECON.bellCost));
   } else {
-    $('goalText').textContent = 'CLOUDLAND · MUTATION LAB & CLEANER';
+    $('goalText').textContent = 'ABYSS · PRESSURE PRESS MACHINE';
   }
 
   const ps = $('portalStatus');
@@ -1895,12 +2532,16 @@ function updateInfoPanel() {
   }
   const it = S.inventory[selIdx];
   const m = mutMeta(it);
-  if (isSpecial(it)) {
+  if (it.special === 'bell') {
+    el.innerHTML = `<b style="color:#67e8f9">Diving Bell</b><br>Plant it on open ground outside the base. Press ${K} on the sinkhole to dive into World 5.`;
+  } else if (it.special === 'seed') {
+    el.innerHTML = `<b style="color:#4ade80">Vine Seed</b><br>Plant it on open ground outside the base. It grows for ${ECON.vineGrowSeconds}s, then press ${K} at the vine tree to climb to World 4.`;
+  } else if (it.special === 'ladder') {
     el.innerHTML = `<b style="color:#facc15">Sky Ladder</b><br>Place it on open ground (not the base). Press ${K} on it to climb to World 3.`;
   } else {
     const perSec = itemIncome(it) * rebirthMult();
     el.innerHTML = `<b style="color:${m ? hex(m.color) : '#e2e8f0'}">${itemName(it)}</b><br>
-      Scale ${sc(it.scale)} · Earns $${fmt(perSec)}/sec in base<br>
+      Scale ${sc(it.scale)} · Earns ${it.special === 'aloo' ? '9+10' : '$' + fmt(perSec)}/sec in base<br>
       Sell value at the Sell Shop: $${fmt(sellValue(it))}<br>
       ${m ? `Mutation: ${m.name} (${m.rarity}) · x${m.mult}` : (S.world >= 2 ? 'No mutation yet. Use the Mutation Lab.' : 'Mutation Lab unlocks in World 2.')}`;
   }
@@ -1925,6 +2566,7 @@ function computeAction() {
   const near = (x, z, r) => Math.hypot(px - x, pz - z) < r;
   const sel = selIdx !== null ? S.inventory[selIdx] : null;
 
+  if (zone === 'dim') return dimAction();
   // Underground shop
   if (zone === 'under') {
     if (near(UG_EXIT.x, UG_EXIT.z, 3)) return { type: 'ZONE_UP', text: `[${K}] TAKE THE STAIRS UP` };
@@ -1979,8 +2621,18 @@ function computeAction() {
     }
     return { type: null, text: 'SELECT A SHAPE IN BACKPACK TO MUTATE' };
   }
-  // Mutation Cleaner (World 3 only)
-  if (S.world === 3 && near(CLEAN_POS.x, CLEAN_POS.z, 3.6)) {
+  // Diving bell stall (World 4)
+  if (S.world === 4 && near(BELL_SHOP_POS.x, BELL_SHOP_POS.z, 3.6)) {
+    if (S.bellSold) return { type: null, text: 'DIVING BELL · SOLD OUT' };
+    return { type: 'BUY_BELL', text: `[${K}] BUY DIVING BELL · $${fmt(ECON.bellCost)}` };
+  }
+  // Vine seed stall (World 3)
+  if (S.world === 3 && near(SEED_POS.x, SEED_POS.z, 3.6)) {
+    if (S.seedSold) return { type: null, text: 'VINE SEED · SOLD OUT' };
+    return { type: 'BUY_SEED', text: `[${K}] BUY VINE SEED · $${fmt(ECON.seedCost)}` };
+  }
+  // Mutation Cleaner (World 3 and up)
+  if (S.world >= 3 && near(CLEAN_POS.x, CLEAN_POS.z, 3.6)) {
     if (S.cleanJob) return { type: null, text: `MUTATION CLEANER RUNNING · ${secsLeft(S.cleanJob.endAt)}s` };
     if (Date.now() < S.cleanCd) return { type: null, text: `MUTATION CLEANER COOLDOWN · ${secsLeft(S.cleanCd)}s` };
     if (sel) {
@@ -2008,6 +2660,31 @@ function computeAction() {
     if (sel && shapeDef(sel).name === 'Multiverse Orb') return { type: 'PORTAL_PLACE', text: `[${K}] PLACE MULTIVERSE ORB (${S.portalOrbs + 1}/6)` };
     return { type: null, text: `SELECT A MULTIVERSE ORB IN BACKPACK (${S.portalOrbs}/6)` };
   }
+  // Prismatic portals (surface)
+  for (const p of allPortals()) {
+    if (near(p.x, p.z, 3)) {
+      if (myWait) return { type: 'PORTAL_CANCEL', text: `WAITING FOR THE OTHERS · [${K}] CANCEL` };
+      return { type: 'PORTAL_GO', pid: p.pid, text: `[${K}] STEP INTO THE PRISMATIC PORTAL` };
+    }
+  }
+  // Diving sinkhole (World 4): dive to World 5
+  if (S.bell && near(S.bell.x, S.bell.z, 4)) {
+    if (mpActive()) return { type: null, text: 'LEAVE THE LOBBY TO DIVE TO WORLD 5' };
+    return { type: 'DIVE', text: `[${K}] DIVE INTO THE SINKHOLE TO WORLD 5 (8s)` };
+  }
+  // Pressure Press (World 5)
+  if (S.world === 5 && near(PRESS_POS.x, PRESS_POS.z, 3.6)) {
+    if (S.pressJob) return { type: null, text: `PRESSURE PRESS BUSY · ${Math.ceil((S.pressJob.endAt - Date.now()) / 1000)}s` };
+    if (Date.now() < S.pressCd) return { type: null, text: `PRESS COOLING DOWN · ${Math.ceil((S.pressCd - Date.now()) / 1000)}s` };
+    if (sel && !sel.special) return { type: 'PRESS_SHAPE', text: `[${K}] PRESS SHAPE · $${fmt(ECON.pressCost)} · 1 MIN · x${ECON.pressMult} SIZE` };
+    return { type: null, text: 'SELECT A SHAPE IN THE BACKPACK TO PRESS IT' };
+  }
+  // Vine tree (World 3): growing, then climbable
+  if (S.vine && near(S.vine.x, S.vine.z, 4)) {
+    if (S.vine.grow < ECON.vineGrowSeconds) return { type: null, text: `THE VINE TREE IS GROWING · ${Math.ceil(ECON.vineGrowSeconds - S.vine.grow)}s LEFT` };
+    if (mpActive()) return { type: null, text: 'LEAVE THE LOBBY TO CLIMB TO WORLD 4' };
+    return { type: 'CLIMB_VINE', text: `[${K}] CLIMB THE VINE TREE TO WORLD 4 (20s)` };
+  }
   // Sky Ladder (placed, World 2)
   if (S.ladder && near(S.ladder.x, S.ladder.z, 3)) {
     if (mpActive()) return { type: null, text: 'LEAVE THE LOBBY TO CLIMB TO WORLD 3' };
@@ -2019,12 +2696,38 @@ function computeAction() {
     const row = Math.floor(i / 5), col = i % 5;
     const sp = slotWorld(mySpot, i);
     if (row < dim && col < dim && near(sp.x, sp.z, 2.5)) {
-      if (S.baseSlots[i] === null && sel && !isSpecial(sel)) return { type: 'PLACE_SLOT', i, text: `[${K}] PLACE SHAPE IN SLOT #${i + 1}` };
+      if (S.baseSlots[i] === null && sel && sel.special !== 'ladder' && sel.special !== 'seed' && sel.special !== 'bell') return { type: 'PLACE_SLOT', i, text: `[${K}] PLACE SHAPE IN SLOT #${i + 1}` };
       if (S.baseSlots[i] !== null) return { type: 'PICKUP_SLOT', i, text: `[${K}] PICK UP ${itemName(S.baseSlots[i])} · $${fmt(itemIncome(S.baseSlots[i]) * rebirthMult())}/sec` };
     }
   }
+  // Jumpy Aloo on the ground makes a themed zone
+  if (sel && sel.special === 'aloo') {
+    if (BASE_CENTERS.some(([cx, cz]) => Math.abs(px - cx) < 13 && Math.abs(pz - cz) < 13)) return { type: null, text: 'THE JUMPY ALOO GOES IN A BASE SLOT, OR ON THE GROUND OUTSIDE A BASE' };
+    if (blocked(px, pz, 2) || Math.abs(px) > WORLD_BOUND - 18 || Math.abs(pz) > WORLD_BOUND - 18) return { type: null, text: 'PLACE THE JUMPY ALOO ON OPEN GROUND' };
+    return { type: 'PLACE_ZONE', text: `[${K}] PLACE JUMPY ALOO · MAKE A THEMED ZONE` };
+  }
+  // Prismatic outside the base opens a portal
+  if (sel && sel.special === 'prismatic') {
+    if (BASE_CENTERS.some(([cx, cz]) => Math.abs(px - cx) < 13 && Math.abs(pz - cz) < 13)) return { type: null, text: 'PRISMATIC GOES IN A BASE SLOT, OR OUTSIDE THE BASE' };
+    if (blocked(px, pz, 2) || Math.abs(px) > WORLD_BOUND - 5 || Math.abs(pz) > WORLD_BOUND - 5) return { type: null, text: 'PLACE THE PRISMATIC ON OPEN GROUND' };
+    return { type: 'PLACE_PORTAL', text: `[${K}] OPEN PRISMATIC PORTAL HERE` };
+  }
+  // Place the Diving Bell on open ground (World 4)
+  if (sel && sel.special === 'bell') {
+    if (S.bell) return { type: null, text: 'YOU ALREADY PLACED A DIVING BELL IN THIS WORLD' };
+    if (BASE_CENTERS.some(([cx, cz]) => Math.abs(px - cx) < 13 && Math.abs(pz - cz) < 13)) return { type: null, text: 'PLACE THE DIVING BELL OUTSIDE THE BASE' };
+    if (blocked(px, pz, 2) || Math.abs(px) > WORLD_BOUND - 5 || Math.abs(pz) > WORLD_BOUND - 5) return { type: null, text: 'PLACE THE DIVING BELL ON OPEN GROUND' };
+    return { type: 'PLACE_BELL', text: `[${K}] PLACE DIVING BELL HERE` };
+  }
+  // Plant the Vine Seed on open ground outside the base (World 3)
+  if (sel && sel.special === 'seed') {
+    if (S.vine) return { type: null, text: 'YOU ALREADY PLANTED A VINE SEED IN THIS WORLD' };
+    if (BASE_CENTERS.some(([cx, cz]) => Math.abs(px - cx) < 13 && Math.abs(pz - cz) < 13)) return { type: null, text: 'PLANT THE VINE SEED OUTSIDE THE BASE' };
+    if (blocked(px, pz, 2) || Math.abs(px) > WORLD_BOUND - 5 || Math.abs(pz) > WORLD_BOUND - 5) return { type: null, text: 'PLANT THE VINE SEED ON OPEN GROUND' };
+    return { type: 'PLANT_SEED', text: `[${K}] PLANT VINE SEED HERE` };
+  }
   // Place the Sky Ladder on open ground (World 2 only)
-  if (sel && isSpecial(sel) && S.world === 2) {
+  if (sel && sel.special === 'ladder' && S.world === 2) {
     if (blocked(px, pz, 2) || Math.abs(px) > WORLD_BOUND - 5 || Math.abs(pz) > WORLD_BOUND - 5) return { type: null, text: 'PLACE THE SKY LADDER ON OPEN GROUND' };
     return { type: 'PLACE_LADDER', text: `[${K}] PLACE SKY LADDER HERE` };
   }
@@ -2105,6 +2808,65 @@ function doAction(a) {
       toast('Mutation cleaner running · 1 min', '#34d399');
       break;
     }
+    case 'BUY_BELL': {
+      if (S.bellSold) return toast('Sold out', '#f43f5e');
+      if (S.money < ECON.bellCost) return toast(`Need $${fmt(ECON.bellCost)} for a Diving Bell`, '#f43f5e');
+      if (S.inventory.length >= ECON.maxInventory) return toast('Backpack full', '#f43f5e');
+      S.money -= ECON.bellCost;
+      S.bellSold = true;
+      S.inventory.push({ special: 'bell', uid: S.uidSeq++, tierIndex: -1, scale: 1, mutation: null });
+      selIdx = S.inventory.length - 1;
+      toast('Bought a Diving Bell · place it on open ground outside the base', '#67e8f9');
+      break;
+    }
+    case 'PLACE_BELL': {
+      S.bell = { x: player.position.x, z: player.position.z };
+      S.inventory.splice(selIdx, 1);
+      selIdx = null;
+      refreshBell();
+      toast('Sinkhole opened · press F to dive into World 5', '#67e8f9');
+      break;
+    }
+    case 'DIVE': {
+      if (mpActive()) return toast('Leave the lobby to dive to World 5', '#f43f5e');
+      startTransition('dive', { from: 'bell', world: 5, title: '', sub: 'DEPTH 0 m', done: 'Welcome to World 5 · Abyss' });
+      return;
+    }
+    case 'PRESS_SHAPE': {
+      if (S.money < ECON.pressCost) return toast(`Need $${fmt(ECON.pressCost)} to press a shape`, '#f43f5e');
+      const it = S.inventory[selIdx];
+      if (!it || it.special) return;
+      S.money -= ECON.pressCost;
+      S.inventory.splice(selIdx, 1);
+      selIdx = null;
+      S.pressJob = { item: it, endAt: Date.now() + ECON.pressSeconds * 1000 };
+      toast('Pressure press running · 1 min', '#67e8f9');
+      break;
+    }
+    case 'BUY_SEED': {
+      if (S.seedSold) return toast('Sold out', '#f43f5e');
+      if (S.money < ECON.seedCost) return toast(`Need $${fmt(ECON.seedCost)} for a Vine Seed`, '#f43f5e');
+      if (S.inventory.length >= ECON.maxInventory) return toast('Backpack full', '#f43f5e');
+      S.money -= ECON.seedCost;
+      S.seedSold = true;
+      S.inventory.push({ special: 'seed', uid: S.uidSeq++, tierIndex: -1, scale: 1, mutation: null });
+      selIdx = S.inventory.length - 1;
+      toast('Bought a Vine Seed · plant it on open ground outside the base', '#4ade80');
+      break;
+    }
+    case 'PLANT_SEED': {
+      S.vine = { x: player.position.x, z: player.position.z, grow: 0 };
+      S.inventory.splice(selIdx, 1);
+      selIdx = null;
+      refreshVine();
+      toast(`Vine seed planted · it grows for ${ECON.vineGrowSeconds}s`, '#4ade80');
+      break;
+    }
+    case 'CLIMB_VINE': {
+      if (mpActive()) return toast('Leave the lobby to climb to World 4', '#f43f5e');
+      startTransition('climb', { from: 'vine', world: 4, title: '', sub: 'ALTITUDE 0 m', done: 'Welcome to World 4 · Jungle' });
+      return;
+    }
     case 'BUY_LADDER': {
       if (S.ladderSold) return toast('Sold out', '#f43f5e');
       if (S.money < ECON.ladderCost) return toast(`Need $${fmt(ECON.ladderCost)} for the Sky Ladder`, '#f43f5e');
@@ -2156,6 +2918,42 @@ function doAction(a) {
       startTransition('world', { world: 2, title: 'ENTERING WORLD 2', sub: 'SANDLANDS', done: 'Welcome to World 2 · Sandlands' });
       return;
     }
+    case 'PLACE_ZONE': {
+      const z = { zid: Math.random().toString(36).slice(2, 10), x: player.position.x, z: player.position.z };
+      S.inventory.splice(selIdx, 1);
+      selIdx = null;
+      if (mpActive()) { addLobbyZone(z); netSend({ t: 'alooz', z }); }
+      else { (S.alooZones ||= []).push(z); refreshZones(); }
+      toast('The Jumpy Aloo made a themed zone!', '#fde68a');
+      break;
+    }
+    case 'PLACE_PORTAL': {
+      const p = { pid: Math.random().toString(36).slice(2, 10), x: player.position.x, z: player.position.z, name: myName };
+      S.inventory.splice(selIdx, 1);
+      selIdx = null;
+      if (mpActive()) { addLobbyPortal(p); netSend({ t: 'portal', p }); }
+      else { (S.portals ||= []).push(p); refreshPortalsScene(); }
+      toast('Prismatic portal opened!', '#f0abfc');
+      break;
+    }
+    case 'PORTAL_GO': {
+      const p = allPortals().find(q => q.pid === a.pid);
+      if (!p) return;
+      if (!mpActive()) { enterPrism(p); return; }
+      myWait = { pid: a.pid };
+      portalMsg('pentry', a.pid);
+      if (!net.isHost) showWait(null);
+      return;
+    }
+    case 'PORTAL_CANCEL': cancelWait(); return;
+    case 'DIM_WISH': openWish(); return;
+    case 'DIM_BELL': ringBell(); return;
+    case 'DIM_COLOR': cycleColor(); return;
+    case 'DIM_DANCE': dance(); return;
+    case 'DIM_EXIT': {
+      startTransition('zone', { to: 'surface', at: dimReturn, title: 'RETURNING', sub: 'SURFACE' });
+      return;
+    }
     case 'PLACE_SLOT': {
       S.baseSlots[a.i] = { ...S.inventory[selIdx] };
       S.inventory.splice(selIdx, 1);
@@ -2175,7 +2973,7 @@ function doAction(a) {
 
 function doRebirth() {
   if (tr.active || trade) return;
-  if (S.labJob || S.cleanJob) return toast('Wait for the machines to finish first', '#f43f5e');
+  if (S.labJob || S.cleanJob || S.pressJob) return toast('Wait for the machines to finish first', '#f43f5e');
   if (S.rebirths >= MAX_REBIRTHS) return toast('Max rebirths reached (15x)', '#a855f7');
   const cost = rebirthCost();
   if (S.money < cost) return toast(`Rebirth needs $${fmt(cost)}`, '#f43f5e');
@@ -2220,12 +3018,17 @@ function startTransition(kind, data) {
   $('wtText').textContent = data.title || '';
   $('wtSub').textContent = data.sub || '';
   if (kind === 'climb') {
-    const L = S.ladder;
+    const L = climbSource();
     player.position.set(L.x + 1.2, 0, L.z);
     player.rotation.y = -Math.PI / 2;
     buildClimbClouds(L.x, L.z);
     $('climbHud').style.display = 'block';
-    $('climbHud').textContent = 'CLIMBING THE SKY LADDER · 0 m';
+    $('climbHud').textContent = climbName() + ' · 0 m';
+    camState.angle = 0;
+    snapCamera();
+  }
+  if (kind === 'dive') {
+    $('wtRing').style.display = 'none';
     camState.angle = 0;
     snapCamera();
   }
@@ -2242,18 +3045,18 @@ function endTransition() {
 }
 
 function climbFrame(p) {
-  const L = S.ladder;
+  const L = climbSource();
   const px = L.x + 1.2, pz = L.z, H = 240;
   const alt = Math.floor(p * 12400);
   player.position.set(px, p * H, pz);
   camera.position.set(px + 6, p * H + 3, pz + 7);
   camera.lookAt(px, p * H + 1, pz);
-  const c = new THREE.Color(SETTINGS.sky || defaultSky()).lerp(new THREE.Color('#e0f2fe'), Math.min(1, p * 1.6));
+  const c = new THREE.Color(SETTINGS.sky || defaultSky()).lerp(new THREE.Color(tr.data && tr.data.from === 'vine' ? '#d9f99d' : '#e0f2fe'), Math.min(1, p * 1.6));
   scene.background = c;
   scene.fog.color.copy(c);
   $('wt').style.opacity = Math.max(0, Math.min(1, (p - 0.45) / 0.4));
   $('wtSub').textContent = `ALTITUDE ${alt.toLocaleString()} m`;
-  $('climbHud').textContent = `CLIMBING THE SKY LADDER · ${alt.toLocaleString()} m`;
+  $('climbHud').textContent = `${climbName()} · ${alt.toLocaleString()} m`;
 }
 
 function updateTransition(dt) {
@@ -2288,12 +3091,30 @@ function updateTransition(dt) {
       wt.style.opacity = T / HALF;
     } else if (!tr.switched) {
       tr.switched = true;
-      performZoneSwitch(tr.data.to);
+      performZoneSwitch(tr.data.to, tr.data.at);
       wt.style.opacity = 1;
     } else {
       const p = Math.min(1, (T - HALF) / (DUR - HALF));
       wt.style.opacity = 1 - p;
       if (p >= 1) endTransition();
+    }
+    snapCamera();
+  } else if (tr.kind === 'dive') {
+    const DUR = ECON.diveSeconds, FADE = 1.5;
+    const p = Math.min(1, T / DUR);
+    if (T < DUR) {
+      camState.angle += dt * 0.25;
+      setFov(62 + p * 18);
+      wt.style.opacity = Math.max(0, (p - 0.4) / 0.6);
+      $('wtSub').textContent = `DEPTH ${Math.floor(p * 400)} m`;
+    } else if (!tr.switched) {
+      tr.switched = true;
+      performWorldSwitch(5);
+      wt.style.opacity = 1;
+    } else {
+      const q = Math.min(1, (T - DUR) / FADE);
+      wt.style.opacity = 1 - q;
+      if (q >= 1) endTransition();
     }
     snapCamera();
   } else if (tr.kind === 'climb') {
@@ -2302,7 +3123,7 @@ function updateTransition(dt) {
       climbFrame(T / DUR);
     } else if (!tr.switched) {
       tr.switched = true;
-      performWorldSwitch(3);
+      performWorldSwitch((tr.data && tr.data.world) || 3);
       wt.style.opacity = 1;
     } else {
       const p = Math.min(1, (T - DUR) / FADE);
@@ -2329,22 +3150,35 @@ function performWorldSwitch(w) {
   refreshAll();
   if (w === 2) queueTutorial('world2');
   if (w === 3) queueTutorial('world3');
+  if (w === 4) queueTutorial('world4');
+  if (w === 5) queueTutorial('world5');
+  monsoonClock = 0;
+  lastMonsoonOn = false;
 }
 
-function performZoneSwitch(to) {
+function performZoneSwitch(to, at) {
   zone = to;
   clearCritters();
+  vy = 0;
+  grounded = true;
   if (to === 'under') {
     player.position.set(UG_SPAWN.x, 0, UG_SPAWN.z);
     camState.angle = Math.PI;
+  } else if (to === 'dim') {
+    const sp0 = dimSpawnPos();
+    player.position.set(sp0.x, 14, sp0.z);
+    camState.angle = 0;
   } else {
-    player.position.set(STAIR_POS.x, 0, STAIR_POS.z + 4.5);
+    const p = at || { x: STAIR_POS.x, z: STAIR_POS.z + 4.5 };
+    player.position.set(p.x, 0, p.z);
     camState.angle = 0;
   }
   player.rotation.y = camState.angle;
   applySky();
   applyZoneVisibility();
   refreshLadder();
+  refreshVine();
+  refreshBell();
   snapCamera();
 }
 
@@ -2352,12 +3186,20 @@ function performZoneSwitch(to) {
 // SKY & SETTINGS UI
 // =====================================================================
 function applySky() {
+  if (zone === 'dim') {
+    scene.background = new THREE.Color('#05030f');
+    scene.fog.color.set('#1e1b4b');
+    scene.fog.near = 500;
+    scene.fog.far = 900;
+    $('skyPick').value = SETTINGS.sky || defaultSky();
+    return;
+  }
   const under = zone === 'under';
   const c = under ? '#07060a' : (SETTINGS.sky || defaultSky());
   scene.background = new THREE.Color(c);
   scene.fog.color.set(c);
-  scene.fog.near = under ? 12 : 70;
-  scene.fog.far = under ? 110 : 280;
+  scene.fog.near = under ? 12 : (S.world === 4 ? 55 : S.world === 5 ? 30 : 70);
+  scene.fog.far = under ? 110 : (S.world === 4 ? 230 : S.world === 5 ? 170 : 280);
   $('skyPick').value = under ? (SETTINGS.sky || defaultSky()) : c;
 }
 const PRESETS = [
@@ -2483,7 +3325,7 @@ function admit(conn, msg) {
   net.conns.set(conn.peer, conn);
   const info = { peerId: conn.peer, name: sanitizeName(msg.name), color: PALETTE[spot], spot, world: S.world };
   net.roster.set(conn.peer, info);
-  conn.send({ t: 'welcome', from: net.myId, spot, roster: [...net.roster.values()] });
+  conn.send({ t: 'welcome', from: net.myId, spot, roster: [...net.roster.values()], portals: lobbyPortals, zones: lobbyZones });
   syncRemotes();
   broadcast({ t: 'roster', from: net.myId, list: [...net.roster.values()] }, null);
   broadcast({ t: 'askbase', from: net.myId }, null);
@@ -2548,7 +3390,7 @@ function makeAvatar(name, color) {
 function ensureAvatar(r) {
   if (r.avatar || !r.name) return;
   r.avatar = makeAvatar(r.name, r.color);
-  r.avatar.position.set(r.tx, 0, r.tz);
+  r.avatar.position.set(r.tx, r.ty || 0, r.tz);
   remoteGroup.add(r.avatar);
 }
 function updateRemotes(dt) {
@@ -2558,13 +3400,15 @@ function updateRemotes(dt) {
     const k = Math.min(1, dt * 10);
     r.avatar.position.x += (r.tx - r.avatar.position.x) * k;
     r.avatar.position.z += (r.tz - r.avatar.position.z) * k;
-    r.avatar.rotation.y = r.ry;
+    r.avatar.position.y += ((r.ty || 0) - r.avatar.position.y) * k;
+    if ((r.danceUntil || 0) > Date.now()) r.spin = (r.spin || 0) + dt * 9;
+    r.avatar.rotation.y = r.ry + (r.spin || 0);
     r.avatar.visible = r.zone === zone && r.world === S.world;
   });
 }
 
 function sendPos() {
-  netSend({ t: 'pos', x: player.position.x, z: player.position.z, ry: player.rotation.y, zone });
+  netSend({ t: 'pos', x: player.position.x, y: player.position.y, z: player.position.z, ry: player.rotation.y, zone });
 }
 function itemCopy(uid) {
   const it = S.inventory.find(x => x.uid === uid);
@@ -2598,7 +3442,7 @@ function processNet(msg) {
       break;
     case 'pos': {
       const r = getRemote(from);
-      r.tx = msg.x; r.tz = msg.z; r.ry = msg.ry; r.zone = msg.zone;
+      r.tx = msg.x; r.tz = msg.z; r.ty = msg.y || 0; r.ry = msg.ry; r.zone = msg.zone;
       break;
     }
     case 'base': {
@@ -2613,7 +3457,7 @@ function processNet(msg) {
       if (info) { info.name = msg.name; syncRemotes(); }
       break;
     }
-    case 'chat': addChat(msg.name, msg.text, false); break;
+    case 'chat': addChat(msg.name, msg.text, false, from); break;
     case 'sys': addSys(msg.text); break;
     case 'gift': onGift(msg); break;
     case 'giftcash':
@@ -2624,6 +3468,13 @@ function processNet(msg) {
         saveState();
       }
       break;
+    case 'pentry': if (net.isHost) hostPentry(msg.pid, from, false); break;
+    case 'pcancel': if (net.isHost) hostPentry(msg.pid, from, true); break;
+    case 'pstatus': if (myWait && myWait.pid === msg.pid) showWait(msg); break;
+    case 'pgo': applyPgo(msg.pid); break;
+    case 'emote': getRemote(from).danceUntil = Date.now() + 3000; break;
+    case 'portal': addLobbyPortal(msg.p); break;
+    case 'alooz': addLobbyZone(msg.z); break;
     case 'trade_req': onTradeReq(msg); break;
     case 'trade_resp': onTradeResp(msg); break;
     case 'toffer': onTradeOffer(msg); break;
@@ -2639,6 +3490,8 @@ function onWelcome(msg) {
   clearTimeout(net.joinTimer);
   net.welcomed = true;
   mySpot = msg.spot;
+  lobbyPortals = msg.portals || [];
+  lobbyZones = msg.zones || [];
   net.roster.clear();
   msg.roster.forEach(i => net.roster.set(i.peerId, i));
   net.live = true;
@@ -2709,6 +3562,7 @@ function leaveLobby(silent) {
   net.peer = null; net.isHost = false; net.code = null; net.myId = null; net.hostConn = null;
   net.live = false; net.welcomed = false;
   net.conns.clear(); net.roster.clear();
+  lobbyPortals = []; lobbyZones = []; portalWait.clear(); myWait = null; hideWait();
   remotes.forEach((r, id) => removeRemote(id));
   mySpot = 0;
   refreshAllPlots();
@@ -2768,7 +3622,7 @@ function sendChat(raw) {
   if (!text) return;
   if (!mpActive()) return toast('Join a lobby to chat', '#f43f5e');
   netSend({ t: 'chat', name: myName, text });
-  addChat(myName, text, true);
+  addChat(myName, text, true, net.myId);
 }
 
 // ---------- PLAYERS PANEL ----------
@@ -3204,10 +4058,17 @@ function update(dt, now) {
       if (grounded) { vy = JUMP_FORCE; grounded = false; }
       jumpQueued = false;
     }
+    const gy = zone === 'dim' ? dimGround(player.position.x, player.position.z)
+      : zone === 'surface' ? zoneGroundAt(player.position.x, player.position.z, player.position.y) : 0;
+    if (grounded && player.position.y > gy + 0.05) grounded = false;
+    if (zone === 'surface' && grounded && player.position.y < gy) player.position.y = gy;   // step up onto blocks
+    if (zone === 'dim') dimPadCheck();
+    if (zone === 'dim') dimLiftCheck();
     if (!grounded) {
       vy += GRAVITY * dt;
       player.position.y += vy * dt;
-      if (player.position.y <= 0) { player.position.y = 0; vy = 0; grounded = true; }
+      if (player.position.y <= gy && vy <= 0) { player.position.y = gy; vy = 0; grounded = true; }
+      if (zone === 'dim' && player.position.y < -40) dimRespawn();
     }
 
     const ix = (keys.a ? 1 : 0) - (keys.d ? 1 : 0) - joy.x;
@@ -3227,14 +4088,18 @@ function update(dt, now) {
       player.rotation.y = Math.atan2(wx, wz);
       walkT += dt * 10 * mag;
     }
+    if (zone === 'dim') dimCollide();
+    if (zone === 'surface') zoneCollide();
     // Invisible world boundary (surface) / corridor walls (underground)
     if (zone === 'under') {
       player.position.x = Math.max(UG_X - 6, Math.min(UG_X + 6, player.position.x));
       player.position.z = Math.max(-86, Math.min(88, player.position.z));
-    } else {
+    } else if (zone === 'surface') {
       player.position.x = Math.max(-WORLD_BOUND, Math.min(WORLD_BOUND, player.position.x));
       player.position.z = Math.max(-WORLD_BOUND, Math.min(WORLD_BOUND, player.position.z));
     }
+    if (Date.now() < danceUntil && !moving) player.rotation.y += dt * 9;
+    if (danceRing) danceRing.visible = Date.now() < danceUntil;
     bodyMesh.position.y = 1.1 + (moving && grounded ? Math.abs(Math.sin(walkT)) * 0.06 : 0);
 
     const dist = isTouch ? 7 : 6.2, camH = 3.4;
@@ -3249,6 +4114,17 @@ function update(dt, now) {
   }
 
   tickPassive(dt);
+  updateMonsoon(dt);
+  updateUnderwater(dt, now);
+  if (S.vine && S.world === 3 && zone === 'surface' && !tr.active && S.vine.grow < ECON.vineGrowSeconds) {
+    const before = Math.floor(S.vine.grow);
+    S.vine.grow = Math.min(ECON.vineGrowSeconds, S.vine.grow + dt);
+    if (Math.floor(S.vine.grow) !== before) {
+      refreshVine();
+      if (S.vine.grow >= ECON.vineGrowSeconds) toast('The vine tree is fully grown · climb it to World 4', '#4ade80');
+    }
+  }
+  if (vineMesh && vineMesh.userData.ring) vineMesh.userData.ring.rotation.z = now / 900;
 
   if (S.gymShape) {
     S.gymShape.scale += dbList()[S.dumbbell].power * dt * 0.5;
@@ -3280,6 +4156,15 @@ function update(dt, now) {
     toast('Mutation removed · the shape is clean', '#34d399');
     refreshAll();
   }
+  if (S.pressJob && Date.now() >= S.pressJob.endAt && S.inventory.length < ECON.maxInventory) {
+    const it = S.pressJob.item;
+    it.scale *= ECON.pressMult;
+    S.inventory.push(it);
+    S.pressJob = null;
+    S.pressCd = Date.now() + ECON.machineCooldown * 1000;
+    toast(`Pressed: ${itemName(it)} is now ${ECON.pressMult}x bigger`, '#67e8f9');
+    refreshAll();
+  }
 
   // Critters: occasional spawns on the surface, then wandering
   if (zone === 'surface' && !tr.active) {
@@ -3304,12 +4189,16 @@ function update(dt, now) {
   dbDisplays.forEach(d => { d.rotation.y += dt * 0.5; });
   plots.forEach(p => {
     p.pedestal.material.emissiveIntensity = 0.5 + Math.sin(now / 500) * 0.2;
-    p.shapes.forEach(m => { if (m) m.rotation.y += dt * 0.8; });
+    p.shapes.forEach(m => {
+      if (!m) return;
+      m.rotation.y += dt * 0.8;
+      if (m.userData.aloo) m.position.y = m.userData.baseY + Math.abs(Math.sin(now / 380)) * 0.7;
+    });
   });
-  [labM, cleanM].forEach(m => {
+  [labM, cleanM, pressM].forEach(m => {
     if (!m) return;
     m.ring.rotation.z += dt * 1.5;
-    const busy = (m === labM ? S.labJob : S.cleanJob);
+    const busy = (m === labM ? S.labJob : m === cleanM ? S.cleanJob : S.pressJob);
     m.core.material.emissiveIntensity = busy ? 1.6 + Math.sin(now / 120) * 0.6 : 0.8;
     if (m.itemMesh) m.itemMesh.rotation.y += dt * 3;
   });
@@ -3317,6 +4206,10 @@ function update(dt, now) {
     if (S.portalOrbs >= 6) portalPlane.material.opacity = 0.45 + Math.sin(now / 400) * 0.15;
     orbMeshes.forEach((o, i) => { if (o.visible) o.position.y = (i < 3 ? 3.0 : 6.5) + Math.sin(now / 500 + i) * 0.1; });
   }
+  rainbowTick(now);
+  for (let i = dimAnim.length - 1; i >= 0; i--) { if (dimAnim[i](now) === 'done') dimAnim.splice(i, 1); }
+  for (let i = zoneAnim.length - 1; i >= 0; i--) { if (zoneAnim[i](now) === 'done') zoneAnim.splice(i, 1); }
+  zoneSkyCheck();
   for (const f of ugAnim) f(now);
 
   action = tr.active ? null : computeAction();
@@ -3356,11 +4249,1505 @@ window.addEventListener('beforeunload', () => { if (mpActive()) leaveLobby(true)
 // =====================================================================
 // INIT
 // =====================================================================
+// =====================================================================
+// v4: ADMIN, PRISMATIC / NOTHING ITEMS, PORTALS, CHAT
+// =====================================================================
+const ADMIN_CODE = '0598';
+const DIM_ORIGIN = { x: 1500, z: 0 };
+const DIM_EXIT = { x: 6, z: 0 };
+const PRISM_DEF = { name: 'Prismatic', cost: 0, inc: 8e21, color: 0xffffff, geo: () => new THREE.TorusGeometry(0.7, 0.26, 24, 60) };
+const NOTHING_DEF = { name: 'Nothing', cost: 0, inc: 0, color: 0x000000, geo: () => new THREE.BufferGeometry() };
+const PRISM_MAT = new THREE.MeshStandardMaterial({ color: 0xff00ff, emissive: 0xff00ff, emissiveIntensity: 1.2, roughness: 0.2, metalness: 0.1 });
+
+// Slow, smooth colour cycle (one full rainbow every 9 seconds). No flashing.
+function rainbowTick(now) {
+  const h = (now / 9000) % 1;
+  PRISM_MAT.color.setHSL(h, 1, 0.55);
+  PRISM_MAT.emissive.setHSL(h, 1, 0.5);
+}
+
+// ---------- JUMPY ALOO ----------
+// Base income is shown as "9+10" but pays 21/sec. Never goes in the gym or the mutation machines.
+const ALOO_DEF = { name: 'Jumpy Aloo', cost: 0, inc: 21, color: 0xb08452, geo: () => getPotatoGeo() };
+
+let _potatoGeo = null;
+function getPotatoGeo() {
+  if (_potatoGeo) return _potatoGeo;
+  const geo = new THREE.IcosahedronGeometry(0.9, 4);
+  const pos = geo.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    // Position-based lumps only, so shared corners stay welded (no cracks)
+    const n = Math.sin(v.x * 3.1 + 0.7) * Math.cos(v.y * 2.3) * Math.sin(v.z * 2.7 + 1.1) * 0.6
+      + Math.sin(v.x * 7.3 + v.z * 5.1) * 0.15;
+    v.multiplyScalar(1 + n * 0.1);
+    v.y *= 0.78;
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  geo.computeVertexNormals();
+  _potatoGeo = geo;
+  return geo;
+}
+
+let _potatoMat = null;
+function getPotatoMat() {
+  if (_potatoMat) return _potatoMat;
+  const r = rng(2026);
+  const map = canvasTex(512, 512, (g, w, h) => {
+    g.fillStyle = '#b8864f';
+    g.fillRect(0, 0, w, h);
+    const cols = ['#8a5a2b', '#6b4423', '#d2a86e', '#a06d3a', '#c99a5e'];
+    for (let i = 0; i < 2600; i++) {
+      g.globalAlpha = 0.25 + r() * 0.5;
+      g.fillStyle = cols[i % cols.length];
+      g.beginPath();
+      g.arc(r() * w, r() * h, 0.8 + r() * 2.6, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.globalAlpha = 1;
+    // Eyes: a pale ring around a dark dimple
+    for (let i = 0; i < 24; i++) {
+      const x = r() * w, y = r() * h;
+      g.fillStyle = 'rgba(214,176,122,0.85)';
+      g.beginPath(); g.ellipse(x, y, 7, 5, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#4a3019';
+      g.beginPath(); g.ellipse(x, y, 3.2, 2.4, 0, 0, Math.PI * 2); g.fill();
+    }
+  });
+  const bump = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#808080';
+    g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 1200; i++) {
+      const v = 90 + Math.floor(r() * 90);
+      g.fillStyle = `rgb(${v},${v},${v})`;
+      g.beginPath(); g.arc(r() * w, r() * h, 1 + r() * 3, 0, Math.PI * 2); g.fill();
+    }
+  });
+  _potatoMat = new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 2.5, roughness: 0.92, metalness: 0 });
+  return _potatoMat;
+}
+
+function makePotato() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(getPotatoGeo(), getPotatoMat());
+  body.castShadow = true;
+  g.add(body);
+  g.userData.aloo = true;
+  return g;
+}
+
+function specialMesh(it) {
+  if (it.special === 'aloo') return makePotato();
+  if (it.special === 'seed') return seedMesh();
+  if (it.special === 'bell') return bellItemMesh();
+  const g = new THREE.Group();
+  if (it.special === 'prismatic') {
+    const t = new THREE.Mesh(PRISM_DEF.geo(), PRISM_MAT);
+    t.rotation.x = 0.5;
+    t.castShadow = true;
+    g.add(t);
+  }
+  // 'nothing' has no appearance, so its group stays empty
+  return g;
+}
+
+// ---------- PORTALS ----------
+const portalMeshes = new Map();   // pid -> group
+let lobbyPortals = [];            // portals shared by everyone in the lobby
+let portalWait = new Map();       // host only: pid -> Set of peer ids that stepped in
+let myWait = null;                // { pid } while waiting for the others
+let dimReturn = null;             // surface spot to return to from the dimension
+const allPortals = () => [...(S.portals || []), ...(mpActive() ? lobbyPortals : [])];
+
+function makePortalGroup() {
+  const g = new THREE.Group();
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.9, 40), new THREE.MeshBasicMaterial({ color: 0x140a33, transparent: true, opacity: 0.85 }));
+  disc.position.y = 2.4;
+  g.add(disc);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.35, 24, 80), PRISM_MAT);
+  ring.position.y = 2.4;
+  g.add(ring);
+  const base = new THREE.Mesh(new THREE.TorusGeometry(1.8, 0.14, 8, 48), glow(0xffffff, 0.8));
+  base.rotation.x = Math.PI / 2;
+  base.position.y = 0.1;
+  g.add(base);
+  return g;
+}
+
+function makePortalMesh(p) {
+  const g = makePortalGroup();
+  g.position.set(p.x, 0, p.z);
+  g.visible = zone === 'surface';
+  return g;
+}
+
+// Keeps the scene in step with allPortals(). Safe to call often.
+function refreshPortalsScene() {
+  refreshZones();
+  const list = allPortals();
+  const keep = new Set(list.map(p => p.pid));
+  for (const [pid, g] of portalMeshes) {
+    if (!keep.has(pid)) { scene.remove(g); portalMeshes.delete(pid); }
+  }
+  list.forEach(p => {
+    let g = portalMeshes.get(p.pid);
+    if (!g || !g.parent) {
+      g = makePortalMesh(p);
+      portalMeshes.set(p.pid, g);
+      scene.add(g);
+    }
+  });
+  applyZoneVisibility();
+}
+
+function addLobbyPortal(p) {
+  if (!lobbyPortals.some(q => q.pid === p.pid)) lobbyPortals.push(p);
+  refreshPortalsScene();
+}
+
+function enterPrism(p) {
+  dimReturn = { x: p.x, z: p.z + 3 };
+  startTransition('zone', { to: 'dim', title: 'PRISM DIMENSION', sub: 'BEYOND EVERYTHING', done: 'Welcome to the Prism Dimension' });
+}
+
+function applyPgo(pid) {
+  const p = allPortals().find(q => q.pid === pid);
+  if (myWait && myWait.pid === pid) { myWait = null; hideWait(); }
+  if (!p || tr.active) return;
+  enterPrism(p);
+}
+
+const zoneOf = id => (id === net.myId ? zone : (remotes.get(id) ? remotes.get(id).zone : 'surface'));
+
+// Host only: a player stepped into (or cancelled) a portal. When every player on the
+// surface has stepped in, everyone is sent into the dimension together.
+function hostPentry(pid, from, cancel) {
+  let set = portalWait.get(pid);
+  if (!set) { set = new Set(); portalWait.set(pid, set); }
+  if (cancel) set.delete(from); else set.add(from);
+  const need = [...net.roster.keys()].filter(id => zoneOf(id) === 'surface');
+  if (need.length && need.every(id => set.has(id))) {
+    portalWait.delete(pid);
+    netSend({ t: 'pgo', pid });
+    applyPgo(pid);
+    return;
+  }
+  const ids = [...set];
+  netSend({ t: 'pstatus', pid, ids, need });
+  if (myWait && myWait.pid === pid) showWait({ ids, need });
+}
+
+// Send a portal message; the host also handles its own copy.
+function portalMsg(t, pid) {
+  const m = { t, pid, from: net.myId };
+  netSend(m);
+  if (net.isHost) processNet(m);
+}
+
+function showWait(st) {
+  const nm = id => (id === net.myId ? myName : (net.roster.get(id)?.name || 'Player'));
+  let text = 'Waiting for the others to step in…';
+  if (st) {
+    const done = st.ids.map(nm);
+    const todo = st.need.filter(id => !st.ids.includes(id)).map(nm);
+    text = `Stepped in: ${done.join(', ') || 'nobody yet'}\nStill waiting for: ${todo.join(', ') || 'nobody'}`;
+  }
+  $('waitText').textContent = text;
+  $('waitBox').style.display = 'block';
+}
+function hideWait() { $('waitBox').style.display = 'none'; }
+
+function cancelWait() {
+  if (!myWait) return;
+  const pid = myWait.pid;
+  myWait = null;
+  hideWait();
+  portalMsg('pcancel', pid);
+  toast('Portal wait cancelled', '#f43f5e');
+}
+
+// ---------- ADMIN ----------
+function adminGive(kind) {
+  if (S.inventory.length >= ECON.maxInventory) return toast('Backpack full', '#f43f5e');
+  S.inventory.push({ special: kind, uid: S.uidSeq++, tierIndex: -1, scale: 1, mutation: null });
+  toast('Admin: gave ' + kind, '#facc15');
+  refreshAll();
+}
+function adminTry() {
+  if ($('adminCode').value.trim() === ADMIN_CODE) {
+    $('adminLogin').classList.remove('open');
+    $('adminPanel').classList.add('open');
+  } else {
+    toast('Wrong code', '#f43f5e');
+    $('adminCode').value = '';
+  }
+}
+
+function initV4() {
+  let kHits = [];
+  window.addEventListener('keydown', e => {
+    if (e.repeat || (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA'))) return;
+    if (e.key.toLowerCase() !== 'k') return;
+    const now = Date.now();
+    kHits = kHits.filter(t => now - t < 1200);
+    kHits.push(now);
+    if (kHits.length >= 3) {
+      kHits = [];
+      $('adminCode').value = '';
+      $('adminLogin').classList.add('open');
+      setTimeout(() => $('adminCode').focus(), 50);
+    }
+  });
+  $('adminLoginGo').onclick = adminTry;
+  $('adminCode').addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.key === 'Enter') adminTry();
+  });
+  $('adminLoginClose').onclick = () => $('adminLogin').classList.remove('open');
+  $('adminClose').onclick = () => $('adminPanel').classList.remove('open');
+  $('admNothing').onclick = () => adminGive('nothing');
+  $('admPrism').onclick = () => adminGive('prismatic');
+  $('admAloo').onclick = () => adminGive('aloo');
+  $('wishClose').onclick = () => $('wishModal').classList.remove('open');
+  $('wishToss').onclick = wishToss;
+  $('wishAmt').addEventListener('keydown', e => e.stopPropagation());
+  $('wishMsg').addEventListener('keydown', e => e.stopPropagation());
+  $('admType2').onclick = () => {
+    const v = $('admType').value.trim().toLowerCase();
+    if (v === 'nothing' || v === 'prismatic' || v === 'aloo') adminGive(v);
+    else toast('Type "nothing" or "prismatic"', '#f43f5e');
+  };
+  $('waitCancel').onclick = cancelWait;
+  $('adminInfo').innerHTML =
+    '<b style="color:#c4b5fd">NOTHING</b> · $0/sec · no appearance<br>' +
+    '<b style="color:#f0abfc">PRISMATIC</b> · neon rainbow torus · 8Sx/sec in a base slot. ' +
+    'Placed anywhere else it opens a portal to the Prism Dimension.<br>' +
+    '<b style="color:#fde68a">JUMPY ALOO</b> · realistic potato · shows 9+10/sec (pays 21/sec) in a base slot. On the ground it makes a themed zone. Not for the gym or mutation.';
+}
+
+// ---------- CHAT ----------
+function senderInfo(id, mine) {
+  if (mine) return { color: PALETTE[mySpot], tag: 'P' + (mySpot + 1) };
+  const info = net.roster.get(id);
+  const r = remotes.get(id);
+  return { color: r ? r.color : (info ? info.color : 0xffffff), tag: 'P' + ((info ? info.spot : 0) + 1) };
+}
+function addChatLine(name, text, cls, from) {
+  const log = $('chatLog');
+  const d = document.createElement('div');
+  d.className = 'cmsg' + (cls ? ' ' + cls : '');
+  if (name !== null) {
+    const info = senderInfo(from, from === net.myId);
+    const tm = document.createElement('small');
+    tm.className = 'ctime';
+    tm.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const dot = document.createElement('i');
+    dot.className = 'cdot';
+    dot.style.background = hex(info.color);
+    const tag = document.createElement('span');
+    tag.className = 'ctag';
+    tag.style.borderColor = hex(info.color);
+    tag.textContent = info.tag;
+    const who = document.createElement('b');
+    who.textContent = name;
+    who.style.color = hex(info.color);
+    who.title = 'Click to reply to ' + name;
+    who.onclick = () => { $('chatIn').value = '@' + name + ' '; $('chatIn').focus(); };
+    d.append(tm, dot, tag, who, document.createTextNode(': '));
+    if (text.toLowerCase().includes('@' + myName.toLowerCase())) d.classList.add('mention');
+  }
+  d.appendChild(document.createTextNode(text));
+  log.appendChild(d);
+  while (log.children.length > 150) log.removeChild(log.firstChild);
+  log.scrollTop = log.scrollHeight;
+}
+function addChat(name, text, mine, from) { addChatLine(name, text, mine ? 'me' : '', from); }
+function addSys(text) { addChatLine(null, text, 'sys'); }
+
+// ---------- PRISM DIMENSION (v6) ----------
+// A quiet floating archipelago under a dusk sky. One palette, soft light, no flashing.
+const DIM_CROWN_Y = 36;
+let dimGroup = null;
+const dimAnim = [];
+let padArmed = true;
+let danceUntil = 0;
+let danceRing = null;
+const DIM_SOLIDS = [];   // {x, z, r, top}, local coordinates: things you can't walk through
+
+// tex: surface style, accent: glow colour for the crystal underneath
+const DIM_ISLANDS = [
+  { x: 0, z: 0, r: 22, h: 14, tex: 'marble', accent: 0xc084fc },      // 0 plaza
+  { x: -48, z: 20, r: 11, h: 20, tex: 'moss', accent: 0x5eead4 },     // 1 garden
+  { x: 50, z: -18, r: 12, h: 18, tex: 'lake', accent: 0x7dd3fc },     // 2 lake
+  { x: 20, z: 55, r: 10, h: 24, tex: 'launch', accent: 0xfde047, pad: true },  // 3 launch
+  { x: -30, z: -50, r: 13, h: 16, tex: 'amethyst', accent: 0xf0abfc }, // 4 gallery
+  { x: 70, z: 50, r: 9, h: 30, tex: 'launch', accent: 0xfde047, pad: true },   // 5 launch
+  { x: -75, z: -35, r: 9, h: 26, tex: 'midnight', accent: 0xa5b4fc }, // 6 observatory
+  { x: -10, z: -85, r: 12, h: 22, tex: 'rose', accent: 0xfda4af },    // 7 crystal cave
+  { x: 85, z: -75, r: 8, h: 34, tex: 'sage', accent: 0xbef264 },      // 8 ridge
+];
+const DIM_BRIDGES = [[0, 1], [0, 2], [0, 3], [0, 4], [2, 5], [3, 8], [4, 7], [1, 6], [5, 8]];
+const DIM_PADS = [3, 5];
+const BRIDGE_COLS = [0xf9a8d4, 0xfde68a, 0xa7f3d0, 0x93c5fd, 0xc4b5fd];
+const DIM_SPOTS = { fountain: { x: 0, z: -9 }, disc: { x: -8, z: 6 } };
+
+const DIM_TOPS = {
+  marble:   { base: '#4c3d7a', dots: ['#a78bfa', '#c4b5fd', '#6d5ca8'] },
+  moss:     { base: '#115e59', dots: ['#2dd4bf', '#134e4a', '#5eead4'] },
+  lake:     { base: '#1e3a8a', dots: ['#60a5fa', '#1e40af', '#bfdbfe'] },
+  launch:   { base: '#713f12', dots: ['#facc15', '#a16207', '#fef08a'] },
+  amethyst: { base: '#4c1d95', dots: ['#a78bfa', '#c4b5fd', '#5b21b6'] },
+  midnight: { base: '#1e1b4b', dots: ['#e0e7ff', '#312e81', '#c7d2fe'] },
+  rose:     { base: '#881337', dots: ['#fda4af', '#fecdd3', '#9f1239'] },
+  sage:     { base: '#3f6212', dots: ['#a3e635', '#365314', '#d9f99d'] },
+};
+
+// Speckled surface with a soft darkened rim, so islands read as stone rather than flat paint
+function dimTopTex(kind) {
+  const spec = DIM_TOPS[kind] || DIM_TOPS.marble;
+  const rr = rng(kind.length * 97 + 13);
+  return canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = spec.base;
+    g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 900; i++) {
+      g.fillStyle = spec.dots[i % spec.dots.length];
+      g.globalAlpha = 0.25 + rr() * 0.4;
+      g.beginPath();
+      g.arc(rr() * w, rr() * h, 1 + rr() * 2.2, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.globalAlpha = 1;
+    const vg = g.createRadialGradient(w / 2, h / 2, w * 0.3, w / 2, h / 2, w * 0.5);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, 'rgba(0,0,0,0.4)');
+    g.fillStyle = vg;
+    g.fillRect(0, 0, w, h);
+  });
+}
+
+// Matte material for the world (no shadows: the sun does not cover this realm)
+function dimMat(color, o = {}) {
+  return new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.75, metalness: 0.05 }, o));
+}
+function dimGlow(color, i = 0.7) {
+  return new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: i, roughness: 0.4 });
+}
+
+// Ground height at a world position (-Infinity = over the void)
+function dimGround(x, z) {
+  const lx = x - DIM_ORIGIN.x, lz = z - DIM_ORIGIN.z;
+  let best = -Infinity;
+  if (Math.hypot(lx - DIM_SPOTS.disc.x, lz - DIM_SPOTS.disc.z) < 3.4) best = DIM_ISLANDS[0].h + 0.4;
+  for (const I of DIM_ISLANDS) {
+    if (Math.hypot(lx - I.x, lz - I.z) < I.r - 0.6) best = Math.max(best, I.h);
+  }
+  for (const [ai, bi] of DIM_BRIDGES) {
+    const A = DIM_ISLANDS[ai], B = DIM_ISLANDS[bi];
+    const dx = B.x - A.x, dz = B.z - A.z, L = Math.hypot(dx, dz);
+    const ux = dx / L, uz = dz / L;
+    const s0 = A.r - 1, s1 = L - (B.r - 1);
+    const t = (lx - A.x) * ux + (lz - A.z) * uz;
+    const perp = Math.abs(-(lx - A.x) * uz + (lz - A.z) * ux);
+    if (t >= s0 && t <= s1 && perp < 1.4) {
+      best = Math.max(best, A.h + (B.h - A.h) * ((t - s0) / (s1 - s0)));
+    }
+  }
+  return best;
+}
+
+// Push the player out of solid objects, only when the player is below their top
+function dimCollide() {
+  const lx = player.position.x - DIM_ORIGIN.x, lz = player.position.z - DIM_ORIGIN.z;
+  for (const s of DIM_SOLIDS) {
+    if (player.position.y > s.top - 0.3) continue;
+    const dx = lx - s.x, dz = lz - s.z, d = Math.hypot(dx, dz);
+    const min = s.r + 0.6;
+    if (d > 0.001 && d < min) {
+      player.position.x = DIM_ORIGIN.x + s.x + (dx / d) * min;
+      player.position.z = DIM_ORIGIN.z + s.z + (dz / d) * min;
+    }
+  }
+}
+
+function dimOnPad() {
+  return DIM_PADS.some(i => {
+    const I = DIM_ISLANDS[i];
+    return Math.hypot(player.position.x - DIM_ORIGIN.x - I.x, player.position.z - DIM_ORIGIN.z - I.z) < 2;
+  });
+}
+
+// One launch per visit: stepping off the pad re-arms it
+function dimPadCheck() {
+  const onPad = dimOnPad();
+  if (onPad && grounded && padArmed) { vy = 26; grounded = false; padArmed = false; }
+  else if (!onPad && grounded) padArmed = true;
+}
+
+// Spawn spots are spread out so players entering together don't stack
+function dimSpawnPos() {
+  const i = mySpot % 4, row = Math.floor(mySpot / 4);
+  return { x: DIM_ORIGIN.x - 8 + (i - 1.5) * 2.2, z: DIM_ORIGIN.z + row * 2.5 - 1 };
+}
+
+function dimRespawn() {
+  const s = dimSpawnPos();
+  player.position.set(s.x, 30, s.z);
+  vy = 0;
+  grounded = false;
+}
+
+// ---------- PRISM ACTIONS (v7) ----------
+// Spots in the Prism world (local coordinates). Fountain and dance floor are in DIM_SPOTS.
+const DIM_EXTRA = { bell: { x: 12, z: 6 }, pool: { x: -68.5, z: -35 }, lift: { x: -54, z: 24 } };
+const POOL_COLS = [0xf9a8d4, 0x93c5fd, 0xa7f3d0, 0xfde68a, 0xc4b5fd, 0xfca5a5];
+let poolIdx = 0;
+
+// Wish Well styles. Each outcome is [chance, seconds of income won].
+const WISH_STYLES = {
+  safe:     { label: 'SAFE', note: 'Small, steady wins', odds: [[0.7, 60], [0.25, 0], [0.05, 600]] },
+  balanced: { label: 'BALANCED', note: 'A fair mix of small and big', odds: [[0.5, 60], [0.3, 0], [0.17, 600], [0.03, 3600]] },
+  risky:    { label: 'RISKY', note: 'Lots of nothing, rare hour-long jackpots', odds: [[0.4, 0], [0.3, 60], [0.2, 600], [0.1, 3600]] },
+};
+const WISH_AMOUNTS = [1e6, 1e7, 1e8, 1e9];
+const WISH_COOLDOWN_MS = 8000;
+const wishState = Object.assign({ amount: 1e6, style: 'balanced', msg: '' }, SETTINGS.wish || {});
+let wishCd = 0;
+
+const fmtSecs = s => (s >= 3600 ? '1 hour' : s / 60 + ' min');
+function saveWish() { SETTINGS.wish = wishState; saveSettings(); }
+
+function rollWish(style) {
+  let r = Math.random();
+  for (const [p, secs] of WISH_STYLES[style].odds) {
+    if (r < p) return secs;
+    r -= p;
+  }
+  return 0;
+}
+
+function openWish() {
+  if (tr.active || trade) return;
+  renderWishModal();
+  $('wishModal').classList.add('open');
+}
+
+function renderWishModal() {
+  const amts = $('wishAmts');
+  amts.innerHTML = '';
+  WISH_AMOUNTS.forEach(a => {
+    amts.appendChild(mkBtn('$' + fmt(a), a === wishState.amount ? 'gold' : '', () => {
+      wishState.amount = a;
+      $('wishAmt').value = '';
+      saveWish();
+      renderWishModal();
+    }));
+  });
+  const st = $('wishStyles');
+  st.innerHTML = '';
+  Object.keys(WISH_STYLES).forEach(k => {
+    st.appendChild(mkBtn(WISH_STYLES[k].label, k === wishState.style ? 'gold' : '', () => {
+      wishState.style = k;
+      saveWish();
+      renderWishModal();
+    }));
+  });
+  $('wishMsg').value = wishState.msg;
+  const W = WISH_STYLES[wishState.style];
+  const odds = W.odds.map(([p, s]) => `${Math.round(p * 100)}%: ${s ? fmtSecs(s) : 'nothing'}`).join(' · ');
+  $('wishInfo').innerHTML = `<b>${W.note}</b><br>Toss $${fmt(wishState.amount)} · Odds: ${odds}`;
+}
+
+function wishToss() {
+  const now = Date.now();
+  if (now < wishCd) return toast(`The well is resting · ${Math.ceil((wishCd - now) / 1000)}s`, '#f43f5e');
+  const custom = Math.floor(Number($('wishAmt').value));
+  const amount = custom > 0 ? custom : wishState.amount;
+  if (!isFinite(amount) || amount <= 0) return toast('Enter a valid amount', '#f43f5e');
+  if (amount > S.money) return toast('Not enough cash for that toss', '#f43f5e');
+
+  wishState.amount = amount;
+  wishState.msg = $('wishMsg').value.replace(/[<>]/g, '').trim().slice(0, 40);
+  saveWish();
+
+  S.money -= amount;
+  wishCd = now + WISH_COOLDOWN_MS;
+  const secs = rollWish(wishState.style);
+  S.money += Math.max(1, totalPerSec()) * secs;
+
+  const result = secs ? `won ${fmtSecs(secs)} of income` : 'got nothing';
+  const text = `${myName} tossed $${fmt(amount)} into the Wish Well${wishState.msg ? ': "' + wishState.msg + '"' : ''} and ${result}.`;
+  addSys(text);
+  if (mpActive()) netSend({ t: 'sys', text });
+  toast(secs ? `Wish granted! ${fmtSecs(secs)} of income` : 'The well stays quiet this time', secs ? '#fde047' : '#94a3b8');
+  $('wishModal').classList.remove('open');
+  refreshAll();
+}
+
+// Dance floor: a short spin for you, and everyone in the lobby sees it
+function dance() {
+  danceUntil = Date.now() + 3000;
+  netSend({ t: 'emote' });
+  toast('Dance!', '#f0abfc');
+}
+
+// Crystal bell: a ripple on the ground and a line in the lobby chat
+function ringBell() {
+  const B = DIM_EXTRA.bell;
+  dimRingFx(B.x, B.z, 0xfef08a);
+  const text = `${myName} rang the Crystal Bell`;
+  addSys(text);
+  if (mpActive()) netSend({ t: 'sys', text });
+}
+
+function dimRingFx(x, z, col) {
+  const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.08, 6, 48), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, depthWrite: false, fog: false }));
+  m.rotation.x = Math.PI / 2;
+  m.position.set(x, DIM_ISLANDS[0].h + 0.2, z);
+  dimGroup.add(m);
+  const t0 = performance.now();
+  dimAnim.push(() => {
+    const p = (performance.now() - t0) / 1200;
+    if (p >= 1) {
+      dimGroup.remove(m);
+      m.geometry.dispose();
+      m.material.dispose();
+      return 'done';
+    }
+    m.scale.setScalar(0.5 + p * 4);
+    m.material.opacity = 0.9 * (1 - p);
+  });
+}
+
+// Colour pool: cycles the glow on your own body
+function cycleColor() {
+  poolIdx = (poolIdx + 1) % POOL_COLS.length;
+  bodyMesh.material.color.setHex(POOL_COLS[poolIdx]);
+  bodyMesh.material.emissive.setHex(POOL_COLS[poolIdx]);
+  bodyMesh.material.emissiveIntensity = 0.25;
+  toast('Your glow changed', '#f0abfc');
+}
+
+// Lantern lift: stand in the light and drift up to about 60 units
+function dimLiftCheck() {
+  const L = DIM_EXTRA.lift;
+  const d = Math.hypot(player.position.x - DIM_ORIGIN.x - L.x, player.position.z - DIM_ORIGIN.z - L.z);
+  if (d < 1.8 && player.position.y < 62) {
+    vy = Math.max(vy, 12);
+    grounded = false;
+  }
+}
+
+function dimAction() {
+  const near = (x, z, r) => Math.hypot(player.position.x - DIM_ORIGIN.x - x, player.position.z - DIM_ORIGIN.z - z) < r;
+  if (near(DIM_EXIT.x, DIM_EXIT.z, 3.2)) return { type: 'DIM_EXIT', text: `[${K}] LEAVE THE PRISM DIMENSION` };
+  if (near(DIM_SPOTS.fountain.x, DIM_SPOTS.fountain.z, 4.2)) return { type: 'DIM_WISH', text: `[${K}] USE THE WISH WELL` };
+  if (near(DIM_SPOTS.disc.x, DIM_SPOTS.disc.z, 3.6)) return { type: 'DIM_DANCE', text: `[${K}] DANCE! EVERYONE SEES IT` };
+  if (near(DIM_EXTRA.bell.x, DIM_EXTRA.bell.z, 2.2)) return { type: 'DIM_BELL', text: `[${K}] RING THE CRYSTAL BELL` };
+  if (near(DIM_EXTRA.pool.x, DIM_EXTRA.pool.z, 2.2)) return { type: 'DIM_COLOR', text: `[${K}] DIP IN THE COLOUR POOL` };
+  if (near(DIM_EXTRA.lift.x, DIM_EXTRA.lift.z, 2.4)) return { type: null, text: 'LANTERN LIFT · STAND IN THE LIGHT TO FLOAT UP' };
+  return null;
+}
+
+// One island: speckled top, rounded rim glow, flat-shaded rock below, a crystal hanging underneath
+function buildIsland(add, I, idx, anim) {
+  const top = add(new THREE.Mesh(new THREE.CircleGeometry(I.r, 48), dimMat(0xffffff, { map: dimTopTex(I.tex) })));
+  top.rotation.x = -Math.PI / 2;
+  top.position.set(I.x, I.h + 0.02, I.z);
+  const rock = add(new THREE.Mesh(new THREE.IcosahedronGeometry(I.r * 0.95, 1), dimMat(0x2b2452, { flatShading: true, roughness: 1 })));
+  rock.scale.set(1, 0.5, 1);
+  rock.position.set(I.x, I.h - I.r * 0.55, I.z);
+  const rim = add(new THREE.Mesh(new THREE.TorusGeometry(I.r - 0.15, 0.1, 6, 64), dimGlow(I.accent, 0.5)));
+  rim.rotation.x = Math.PI / 2;
+  rim.position.set(I.x, I.h + 0.05, I.z);
+  const cry = add(new THREE.Mesh(new THREE.OctahedronGeometry(I.r * 0.2), dimGlow(I.accent, 0.6)));
+  cry.position.set(I.x + I.r * 0.25, I.h - I.r * 1.2, I.z);
+  anim.push(t => { cry.rotation.y = t / 2500 + idx; cry.position.y = I.h - I.r * 1.2 + Math.sin(t / 1800 + idx) * 0.25; });
+}
+
+// Rainbow bridges: five soft pastel planks side by side, walkable
+function buildBridge(add, A, B) {
+  const dx = B.x - A.x, dz = B.z - A.z, L = Math.hypot(dx, dz);
+  const ux = dx / L, uz = dz / L;
+  const s0 = A.r - 1, s1 = L - (B.r - 1), len = s1 - s0, mid = (s0 + s1) / 2;
+  const grp = new THREE.Group();
+  grp.rotation.order = 'YXZ';
+  grp.rotation.set(-Math.atan2(B.h - A.h, len), Math.atan2(ux, uz), 0);
+  grp.position.set(A.x + ux * mid, (A.h + B.h) / 2, A.z + uz * mid);
+  BRIDGE_COLS.forEach((c, i) => {
+    const s = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.3, len), dimMat(c, { roughness: 0.6 }));
+    s.position.set((i - 2) * 0.42, -0.15, 0);
+    grp.add(s);
+  });
+  add(grp);
+}
+
+// Sky, stars, aurora, distant sun, drifting petals
+function buildSky(add, anim) {
+  const domeTex = canvasTex(4, 512, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h);
+    gr.addColorStop(0, '#0b0a24');
+    gr.addColorStop(0.42, '#2e1f5e');
+    gr.addColorStop(0.6, '#7c3aed');
+    gr.addColorStop(0.74, '#db7aa6');
+    gr.addColorStop(1, '#3b1d4f');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, w, h);
+  });
+  add(new THREE.Mesh(new THREE.SphereGeometry(360, 32, 20), new THREE.MeshBasicMaterial({ map: domeTex, side: THREE.BackSide, fog: false })));
+
+  const sun = add(new THREE.Mesh(new THREE.SphereGeometry(26, 32, 24), new THREE.MeshBasicMaterial({ color: 0xfde2c4, fog: false })));
+  sun.position.set(-210, 40, -230);
+  const halo = add(new THREE.Mesh(new THREE.SphereGeometry(42, 32, 24), new THREE.MeshBasicMaterial({ color: 0xfbb6ce, transparent: true, opacity: 0.18, depthWrite: false, fog: false })));
+  halo.position.set(-210, 40, -230);
+
+  const sr = rng(4040);
+  const sp = new Float32Array(1400 * 3);
+  for (let i = 0; i < 1400; i++) {
+    const th = sr() * Math.PI * 2, ph = Math.acos(2 * sr() - 1), R = 300 + sr() * 30;
+    sp[i * 3] = R * Math.sin(ph) * Math.cos(th);
+    sp[i * 3 + 1] = Math.abs(R * Math.cos(ph)) + 10;
+    sp[i * 3 + 2] = R * Math.sin(ph) * Math.sin(th);
+  }
+  const sg = new THREE.BufferGeometry();
+  sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+  const stars = add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xf5f3ff, size: 1.3, transparent: true, opacity: 0.8, fog: false })));
+  anim.push(t => { stars.rotation.y = t / 240000; });
+
+  // Petals drifting slowly through the air
+  const pr = rng(616);
+  const pp = new Float32Array(260 * 3);
+  for (let i = 0; i < 260; i++) {
+    pp[i * 3] = (pr() - 0.5) * 240;
+    pp[i * 3 + 1] = 8 + pr() * 60;
+    pp[i * 3 + 2] = (pr() - 0.5) * 240;
+  }
+  const pg = new THREE.BufferGeometry();
+  pg.setAttribute('position', new THREE.BufferAttribute(pp, 3));
+  const petals = add(new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xfbcfe8, size: 0.9, transparent: true, opacity: 0.6, depthWrite: false, fog: false })));
+  anim.push(t => { petals.rotation.y = -t / 90000; petals.position.y = Math.sin(t / 7000) * 1.5; });
+
+  // Aurora: three soft ribbons that fade in and out slowly
+  const ribTex = canvasTex(256, 64, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, w, 0);
+    gr.addColorStop(0, 'rgba(0,0,0,0)');
+    gr.addColorStop(0.3, '#5eead4');
+    gr.addColorStop(0.55, '#c4b5fd');
+    gr.addColorStop(0.8, '#f9a8d4');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = 'destination-in';
+    const vg = g.createLinearGradient(0, 0, 0, h);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(0.5, 'rgba(0,0,0,1)');
+    vg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = vg;
+    g.fillRect(0, 0, w, h);
+  });
+  for (let i = 0; i < 3; i++) {
+    const a = i * 2.1 + 0.4;
+    const rb = add(new THREE.Mesh(new THREE.PlaneGeometry(460, 130), new THREE.MeshBasicMaterial({ map: ribTex, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false, fog: false })));
+    rb.position.set(Math.cos(a) * 230, 120 + i * 10, Math.sin(a) * 230);
+    rb.rotation.y = a;
+    anim.push(t => { rb.material.opacity = 0.3 + Math.sin(t / 11000 + i) * 0.1; });
+  }
+}
+
+function buildDimension() {
+  dimAnim.length = 0;
+  DIM_SOLIDS.length = 0;
+  padArmed = true;
+  dimGroup = new THREE.Group();
+  dimGroup.position.set(DIM_ORIGIN.x, 0, DIM_ORIGIN.z);
+  dimGroup.userData.dim = true;
+  scene.add(dimGroup);
+  const add = o => { dimGroup.add(o); return o; };
+
+  buildSky(add, dimAnim);
+  DIM_ISLANDS.forEach((I, idx) => buildIsland(add, I, idx, dimAnim));
+  DIM_BRIDGES.forEach(([ai, bi]) => buildBridge(add, DIM_ISLANDS[ai], DIM_ISLANDS[bi]));
+  DIM_PADS.forEach(idx => {
+    const I = DIM_ISLANDS[idx];
+    const pad = add(new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, 0.2, 32), dimGlow(0xfef08a, 0.6)));
+    pad.position.set(I.x, I.h + 0.1, I.z);
+    const pr = add(new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.12, 8, 40), dimGlow(0xffffff, 0.5)));
+    pr.rotation.x = Math.PI / 2;
+    pr.position.set(I.x, I.h + 0.3, I.z);
+    dimAnim.push(t => { pr.position.y = I.h + 0.3 + Math.sin(t / 1400) * 0.12; });
+  });
+
+  buildPlaza(add, dimAnim);
+  buildThemes(add, dimAnim);
+  buildInteractives(add, dimAnim);
+
+  const ex = makePortalGroup();
+  ex.position.set(DIM_EXIT.x, 14, DIM_EXIT.z);
+  add(ex);
+
+  // Lanterns drifting above the islands
+  const lr = rng(909);
+  const lanternMats = [0xfef08a, 0xa5f3fc, 0xf5d0fe, 0xbbf7d0].map(c => dimGlow(c, 1.0));
+  for (let i = 0; i < 36; i++) {
+    const a = lr() * Math.PI * 2, d = 40 + lr() * 130, y = 18 + lr() * 40, ph = lr() * 6;
+    const L2 = add(new THREE.Mesh(new THREE.SphereGeometry(0.4, 10, 8), lanternMats[i % 4]));
+    L2.position.set(Math.cos(a) * d, y, Math.sin(a) * d);
+    dimAnim.push(t => { L2.position.y = y + Math.sin(t / 2600 + ph) * 1.2; });
+  }
+
+  if (!danceRing) {
+    danceRing = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.08, 8, 40), PRISM_MAT);
+    danceRing.rotation.x = Math.PI / 2;
+    danceRing.position.y = 0.15;
+    danceRing.visible = false;
+    player.add(danceRing);
+  }
+}
+
+// Plaza hub: wish well, dance floor with a mirror ball, crystal spire with a rainbow crown, lantern posts
+function buildPlaza(add, anim) {
+  const F = DIM_SPOTS.fountain, D = DIM_SPOTS.disc, P0 = DIM_ISLANDS[0];
+
+  // Slow prism ring set into the marble
+  const inlay = add(new THREE.Mesh(new THREE.TorusGeometry(13, 0.1, 6, 96), PRISM_MAT));
+  inlay.rotation.x = Math.PI / 2;
+  inlay.position.set(0, P0.h + 0.06, 0);
+
+  // Wish well: stone basin, shimmering water, a column with a glowing top
+  add(new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.8, 0.8, 48), dimMat(0xf1f5f9, { roughness: 0.5 }))).position.set(F.x, 14.4, F.z);
+  const water = add(new THREE.Mesh(new THREE.CircleGeometry(3, 48), new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.75, fog: false })));
+  water.rotation.x = -Math.PI / 2;
+  water.position.set(F.x, 14.82, F.z);
+  add(new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 4, 12), dimMat(0xf8fafc))).position.set(F.x, 16.4, F.z);
+  add(new THREE.Mesh(new THREE.SphereGeometry(0.7, 16, 12), dimGlow(0xfef3c7, 0.9))).position.set(F.x, 18.8, F.z);
+  const drops = [];
+  const dropGeo = new THREE.SphereGeometry(0.14, 8, 6), dropMat = dimGlow(0xbae6fd, 0.9);
+  for (let i = 0; i < 12; i++) drops.push(add(new THREE.Mesh(dropGeo, dropMat)));
+  anim.push(t => drops.forEach((d, i) => {
+    const ph = (t / 2200 + i / drops.length) % 1;
+    const a = (i / drops.length) * Math.PI * 2, rr = 0.6 + ph * 2.2;
+    d.position.set(F.x + Math.cos(a) * rr, 16.6 + Math.sin(ph * Math.PI) * 2, F.z + Math.sin(a) * rr);
+  }));
+  const fsign = signPlane(signTex('WISH WELL · $1M+', { bg: '#2e1065', fg: '#fdf4ff', accent: '#e9d5ff' }), 5.2, 1.3);
+  fsign.position.set(F.x, 20.6, F.z);
+  add(fsign);
+  DIM_SOLIDS.push({ x: F.x, z: F.z, r: 3.8, top: 15.2 });
+
+  // Dance floor: a raised platform of softly shifting tiles, with a mirror ball above
+  add(new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.5, 0.4, 48), dimMat(0x312e81, { roughness: 0.5 }))).position.set(D.x, P0.h + 0.2, D.z);
+  const tiles = [];
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+    const x = D.x + i * 1.3, z = D.z + j * 1.3;
+    if (Math.hypot(i, j) > 1.6) continue;
+    const t = add(new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.12, 1.15), dimMat(0xffffff, { roughness: 0.35 })));
+    t.position.set(x, P0.h + 0.46, z);
+    tiles.push({ m: t, ph: (i * 3 + j * 5) * 0.11 });
+  }
+  anim.push(t => tiles.forEach(o => o.m.material.color.setHSL((t / 9000 + o.ph) % 1, 0.55, 0.7)));
+  const rim = add(new THREE.Mesh(new THREE.TorusGeometry(3.45, 0.1, 6, 56), PRISM_MAT));
+  rim.rotation.x = Math.PI / 2;
+  rim.position.set(D.x, P0.h + 0.42, D.z);
+  const cable = add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 5, 6), dimMat(0xcbd5e1, { metalness: 0.6 })));
+  cable.position.set(D.x, P0.h + 3.5, D.z);
+  const ball = add(new THREE.Mesh(new THREE.SphereGeometry(0.7, 24, 18), new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 1, roughness: 0.12 })));
+  ball.position.set(D.x, P0.h + 5.6, D.z);
+  const sparks = [];
+  const sg = new THREE.BufferGeometry();
+  const sp = new Float32Array(48 * 3), sr = rng(31);
+  for (let i = 0; i < 48; i++) {
+    const a = sr() * Math.PI * 2, rr = 3 + sr() * 4, y = 1 + sr() * 6;
+    sp[i * 3] = Math.cos(a) * rr; sp[i * 3 + 1] = y; sp[i * 3 + 2] = Math.sin(a) * rr;
+  }
+  sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+  const sparkles = add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.14, transparent: true, opacity: 0.8, fog: false })));
+  sparkles.position.set(D.x, P0.h, D.z);
+  anim.push(t => { ball.rotation.y = t / 2200; sparkles.rotation.y = -t / 5000; });
+  const dsign = signPlane(signTex('DANCE FLOOR · F', { bg: '#2e1065', fg: '#fbcfe8', accent: '#f0abfc' }), 4.2, 1.05);
+  dsign.position.set(D.x, P0.h + 2.4, D.z - 4.2);
+  dsign.rotation.y = Math.PI;
+  add(dsign);
+
+  // Spire: a tapered crystal with a slow rainbow crown
+  add(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 2.2, 22, 6, 1, false), dimMat(0xe0e7ff, { transparent: true, opacity: 0.55, roughness: 0.1, flatShading: true }))).position.set(0, 25, 0);
+  DIM_SOLIDS.push({ x: 0, z: 0, r: 2.4, top: 36 });
+  const crown = add(new THREE.Mesh(new THREE.TorusGeometry(7, 0.45, 16, 64), PRISM_MAT));
+  crown.rotation.x = Math.PI / 2;
+  crown.position.set(0, DIM_CROWN_Y, 0);
+  anim.push(t => { crown.position.y = DIM_CROWN_Y + Math.sin(t / 3000) * 0.5; });
+
+  // Lantern posts around the plaza
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2, x = Math.cos(a) * 17, z = Math.sin(a) * 17;
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.28, 3, 8), dimMat(0x3b2f6b))).position.set(x, P0.h + 1.5, z);
+    const lamp = add(new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), dimGlow(i % 2 ? 0xfde68a : 0xf5d0fe, 0.9)));
+    lamp.position.set(x, P0.h + 3.2, z);
+  }
+}
+
+// Extra interactive spots: crystal bell, colour pool, lantern lift
+function buildInteractives(add, anim) {
+  const B = DIM_EXTRA.bell, P = DIM_EXTRA.pool, L = DIM_EXTRA.lift;
+
+  // Crystal bell on a stone post, gently swinging
+  add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 2.6, 10), dimMat(0x57534e))).position.set(B.x, DIM_ISLANDS[0].h + 1.3, B.z);
+  const bell = add(new THREE.Mesh(new THREE.SphereGeometry(0.55, 18, 14), new THREE.MeshStandardMaterial({ color: 0xfde68a, metalness: 0.8, roughness: 0.25, emissive: 0xfef08a, emissiveIntensity: 0.25 })));
+  bell.position.set(B.x, DIM_ISLANDS[0].h + 3.1, B.z);
+  anim.push(t => { bell.rotation.z = Math.sin(t / 1600) * 0.08; });
+
+  // Colour pool: a basin with a softly shifting liquid surface
+  const island6 = DIM_ISLANDS[6];
+  add(new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.4, 0.5, 32), dimMat(0x94a3b8))).position.set(P.x, island6.h + 0.25, P.z);
+  const liquid = add(new THREE.Mesh(new THREE.CircleGeometry(2, 32), new THREE.MeshBasicMaterial({ color: 0xf9a8d4, fog: false })));
+  liquid.rotation.x = -Math.PI / 2;
+  liquid.position.set(P.x, island6.h + 0.52, P.z);
+  anim.push(t => { liquid.material.color.setHSL((t / 12000) % 1, 0.5, 0.75); });
+
+  // Lantern lift: a soft column of light over the garden island
+  const col = add(new THREE.Mesh(new THREE.CylinderGeometry(1.8, 2.2, 70, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide, fog: false })));
+  col.position.set(L.x, DIM_ISLANDS[1].h + 35, L.z);
+  const ring = add(new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.1, 6, 40), dimGlow(0xbae6fd, 0.8)));
+  ring.rotation.x = Math.PI / 2;
+  ring.position.set(L.x, DIM_ISLANDS[1].h + 0.1, L.z);
+  anim.push(t => { col.material.opacity = 0.11 + Math.sin(t / 2400) * 0.04; });
+}
+
+// Themed islands: each one is a small place to walk to
+function buildThemes(add, anim) {
+  // 1 Garden: a gazebo, curved stems, soft flowers, tufts of grass
+  const G = DIM_ISLANDS[1], gr = rng(11);
+  const petals = [0xf9a8d4, 0xfde68a, 0xc4b5fd, 0x99f6e4, 0xfda4af];
+  const gz = [[-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2], [2.2, 2.2]];
+  gz.forEach(([dx, dz]) => add(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 3.2, 8), dimMat(0xf5f5f4))).position.set(G.x + dx, G.h + 1.6, G.z + dz));
+  add(new THREE.Mesh(new THREE.ConeGeometry(3.4, 1.8, 8), dimMat(0x7e22ce, { roughness: 0.6 }))).position.set(G.x, G.h + 4.1, G.z);
+  DIM_SOLIDS.push({ x: G.x, z: G.z, r: 3.4, top: G.h + 3.2 });
+  for (let i = 0; i < 22; i++) {
+    const a = gr() * Math.PI * 2, d = 4 + gr() * (G.r - 5);
+    const x = G.x + Math.cos(a) * d, z = G.z + Math.sin(a) * d;
+    const hh = 1 + gr() * 0.9;
+    const f = new THREE.Group();
+    f.position.set(x, G.h, z);
+    f.add(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, hh, 6), dimMat(0x4ade80)));
+    f.children[0].position.y = hh / 2;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), dimGlow(petals[i % petals.length], 0.5));
+    head.position.y = hh + 0.15;
+    f.add(head);
+    add(f);
+    const ph = gr() * 6;
+    anim.push(t => { f.rotation.z = Math.sin(t / 1500 + ph) * 0.1; f.rotation.x = Math.cos(t / 1800 + ph) * 0.07; });
+  }
+
+  // 2 Lake: softly moving water with lily pads and a pink bloom
+  const L = DIM_ISLANDS[2];
+  const waveTex = canvasTex(256, 256, (g, w, h) => {
+    const gr2 = g.createLinearGradient(0, 0, 0, h);
+    gr2.addColorStop(0, '#1e3a8a');
+    gr2.addColorStop(0.5, '#60a5fa');
+    gr2.addColorStop(1, '#1e3a8a');
+    g.fillStyle = gr2;
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(219,234,254,0.3)';
+    g.lineWidth = 5;
+    for (let y = 16; y < h; y += 36) { g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(w / 3, y - 9, (2 * w) / 3, y + 9, w, y); g.stroke(); }
+  });
+  waveTex.wrapS = waveTex.wrapT = THREE.RepeatWrapping;
+  waveTex.repeat.set(1, 1);
+  const lake = add(new THREE.Mesh(new THREE.CircleGeometry(L.r * 0.7, 48), new THREE.MeshBasicMaterial({ map: waveTex, fog: false })));
+  lake.rotation.x = -Math.PI / 2;
+  lake.position.set(L.x, L.h + 0.04, L.z);
+  anim.push(t => { waveTex.offset.set(t / 20000, t / 30000); });
+  for (let i = 0; i < 6; i++) {
+    const a = i * 1.05 + 0.3, d = 2.5 + (i % 3) * 2.2;
+    const x = L.x + Math.cos(a) * d, z = L.z + Math.sin(a) * d;
+    const pad = add(new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.06, 18), dimMat(0x15803d, { roughness: 0.8 })));
+    pad.position.set(x, L.h + 0.1, z);
+    if (i % 2 === 0) {
+      const bloom = add(new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), dimGlow(0xfbcfe8, 0.6)));
+      bloom.position.set(x, L.h + 0.3, z);
+    }
+    anim.push(t => { pad.position.y = L.h + 0.1 + Math.sin(t / 1400 + i) * 0.03; });
+  }
+
+  // 4 Gallery: eight pillars with crystals turning above a soft orb
+  const Q = DIM_ISLANDS[4];
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2, x = Q.x + Math.cos(a) * 7, z = Q.z + Math.sin(a) * 7;
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.7, 6, 12), dimMat(0xe9d5ff, { roughness: 0.4 }))).position.set(x, Q.h + 3, z);
+    DIM_SOLIDS.push({ x: Q.x + Math.cos(a) * 7, z: Q.z + Math.sin(a) * 7, r: 0.6, top: Q.h + 6 });
+    const cr = add(new THREE.Mesh(new THREE.OctahedronGeometry(0.6), dimGlow([0xf0abfc, 0x99f6e4][i % 2], 0.7)));
+    cr.position.set(x, Q.h + 7, z);
+    anim.push(t => { cr.rotation.y = t / 1100 + i; cr.position.y = Q.h + 7 + Math.sin(t / 900 + i) * 0.25; });
+  }
+  add(new THREE.Mesh(new THREE.SphereGeometry(1.3, 24, 20), dimGlow(0xfef9c3, 0.8))).position.set(Q.x, Q.h + 2, Q.z);
+
+  // 6 Observatory: a telescope on a pedestal with two orbiting rings
+  const O = DIM_ISLANDS[6];
+  add(new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2, 3, 20), dimMat(0x334155))).position.set(O.x, O.h + 1.5, O.z);
+  DIM_SOLIDS.push({ x: O.x, z: O.z, r: 2, top: O.h + 3 });
+  const scope = add(new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 4, 14), dimMat(0xcbd5e1, { metalness: 0.5, roughness: 0.3 })));
+  scope.position.set(O.x, O.h + 4.5, O.z);
+  scope.rotation.set(0.9, 0, 0.4);
+  const rings = [];
+  for (let i = 0; i < 2; i++) {
+    const rg = add(new THREE.Mesh(new THREE.TorusGeometry(3.4 + i * 1.3, 0.09, 8, 56), dimGlow(i ? 0xa5f3fc : 0xc4b5fd, 0.7)));
+    rg.position.set(O.x, O.h + 7, O.z);
+    rg.rotation.x = 0.5 + i * 0.6;
+    rings.push(rg);
+  }
+  anim.push(t => { rings[0].rotation.z = t / 3000; rings[1].rotation.z = -t / 3800; });
+
+  // 7 Crystal cave: tall glassy crystals, each one solid
+  const C = DIM_ISLANDS[7], cr2 = rng(77);
+  const cc = [0xfda4af, 0xf5d0fe, 0xa5f3fc, 0xfde68a];
+  for (let i = 0; i < 11; i++) {
+    const a = cr2() * Math.PI * 2, d = cr2() * (C.r - 4), hgt = 3 + cr2() * 4.5;
+    const x = C.x + Math.cos(a) * d, z = C.z + Math.sin(a) * d;
+    add(new THREE.Mesh(new THREE.ConeGeometry(0.6 + cr2() * 0.3, hgt, 6), dimMat(cc[i % 4], { emissive: cc[i % 4], emissiveIntensity: 0.25, transparent: true, opacity: 0.85, flatShading: true }))).position.set(x, C.h + hgt / 2, z);
+    DIM_SOLIDS.push({ x: C.x + Math.cos(a) * d, z: C.z + Math.sin(a) * d, r: 0.7, top: C.h + hgt });
+  }
+
+  // 8 Ridge: a stone archway with a crystal set into the top
+  const R = DIM_ISLANDS[8];
+  [-2.2, 2.2].forEach(dx => {
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.9, 5, 0.9), dimMat(0xd6d3d1))).position.set(R.x + dx, R.h + 2.5, R.z);
+    DIM_SOLIDS.push({ x: R.x + dx, z: R.z, r: 0.6, top: R.h + 5 });
+  });
+  add(new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.8, 0.9), dimMat(0xd6d3d1))).position.set(R.x, R.h + 5.2, R.z);
+  const beacon = add(new THREE.Mesh(new THREE.OctahedronGeometry(0.9), dimGlow(0xbef264, 0.8)));
+  beacon.position.set(R.x, R.h + 6.6, R.z);
+  anim.push(t => { beacon.rotation.y = t / 1500; beacon.position.y = R.h + 6.6 + Math.sin(t / 1100) * 0.25; });
+}
+
+// ---------- ALOO ZONES (on the ground) ----------
+// Placing a Jumpy Aloo outside a base turns the land around it into a themed world of three
+// 120-degree sectors, each ZONE_R units deep:
+//   Jujutsu   - a domain expansion dome with gold barrier lines, a purple moon, drifting cursed
+//               energy, gold-outlined sorcerers and slash arcs; the sky turns violet inside
+//   Rubik's   - giant turning cubes, cube towers and scattered cubes
+//   Minecraft - voxel hills, blocky trees and stone ruins
+// Every block in a zone is solid: the player can step onto blocks up to STEP_UP high, and taller
+// ones are walls that can be jumped onto from the top.
+let lobbyZones = [];
+const zoneAnim = [];
+const zoneGroups = new Map();   // zid -> group
+const allZones = () => [...(S.alooZones || []), ...(mpActive() ? lobbyZones : [])];
+const ZONE_R = 60;
+const SECTOR = 2 * Math.PI / 3;
+const STEP_UP = 2.2;            // a little less than the jump height (about 2.25)
+const JJK_SKY = '#1c0b33';
+const JJK_FOG = '#2e1065';
+let skyInZone = false;
+
+// Point in sector i (f from 0 to 1 across the sector) at radius r.
+// Matches CircleGeometry thetaStart with rotation.x = -PI/2 (z = -sin, x = cos).
+function pt(i, r, f = 0.5) {
+  const c = (i + f) * SECTOR;
+  return { x: Math.cos(c) * r, z: -Math.sin(c) * r };
+}
+
+function addZoneAnim(g, fn) {
+  zoneAnim.push(t => (g.parent ? fn(t) : 'done'));
+}
+
+// Register a solid box in a zone group (local coordinates). hw = half width, top = top height.
+function solid(g, x, z, hw, top) {
+  g.userData.solids.push({ x, z, hw, top });
+}
+
+function zoneTex(t, n) {
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(n, n);
+  return t;
+}
+
+function jujutsuTex() {
+  return canvasTex(512, 512, (g, w, h) => {
+    g.fillStyle = '#1a1040';
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(192,132,252,0.5)';
+    g.lineWidth = 4;
+    for (let k = 1; k <= 4; k++) { g.beginPath(); g.arc(w / 2, h / 2, k * 52, 0, Math.PI * 2); g.stroke(); }
+    g.strokeStyle = 'rgba(232,121,249,0.3)';
+    g.lineWidth = 3;
+    for (let k = 0; k < 12; k++) {
+      const a = k * Math.PI / 6;
+      g.beginPath(); g.moveTo(w / 2, h / 2); g.lineTo(w / 2 + Math.cos(a) * 240, h / 2 + Math.sin(a) * 240); g.stroke();
+    }
+    for (let i = 0; i < 90; i++) {
+      g.fillStyle = i % 2 ? 'rgba(168,85,247,0.45)' : 'rgba(232,121,249,0.25)';
+      g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 0, Math.PI * 2); g.fill();
+    }
+  });
+}
+
+// Gold hexagon barrier lines on transparent, used on the dome
+function barrierTex() {
+  return canvasTex(512, 256, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(250,204,21,0.9)';
+    g.lineWidth = 3;
+    const s = 36;
+    for (let row = -1; row < h / (s * 1.5) + 1; row++) {
+      for (let col = -1; col < w / (s * 1.73) + 1; col++) {
+        const cx = col * s * 1.73 + (row % 2) * s * 0.866, cy = row * s * 1.5;
+        g.beginPath();
+        for (let k = 0; k < 6; k++) {
+          const a = Math.PI / 6 + k * Math.PI / 3;
+          const x = cx + Math.cos(a) * s * 0.58, y = cy + Math.sin(a) * s * 0.58;
+          k ? g.lineTo(x, y) : g.moveTo(x, y);
+        }
+        g.closePath();
+        g.stroke();
+      }
+    }
+  });
+}
+
+function rubikTex() {
+  return canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#111827';
+    g.fillRect(0, 0, w, h);
+    const cols = ['#ef4444', '#f97316', '#facc15', '#22c55e', '#3b82f6', '#f8fafc'];
+    const cell = 64;
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+      g.fillStyle = cols[(x * 3 + y * 5) % cols.length];
+      g.fillRect(x * cell + 3, y * cell + 3, cell - 6, cell - 6);
+    }
+  });
+}
+
+function minecraftTex() {
+  return canvasTex(256, 256, (g, w, h) => {
+    const cols = ['#4d7c0f', '#3f6212', '#65a30d', '#78543a', '#5c4030'];
+    const cell = 16;
+    for (let y = 0; y < h / cell; y++) for (let x = 0; x < w / cell; x++) {
+      g.fillStyle = cols[Math.floor(Math.random() * cols.length)];
+      g.fillRect(x * cell, y * cell, cell, cell);
+    }
+  });
+}
+
+function blockMesh(w, h, d, color, x, y, z) {
+  return mk(new THREE.BoxGeometry(w, h, d), mat(color, { roughness: 0.9 }), x, y, z);
+}
+
+// A figure with a gold outline: each part is drawn once normally and once as a slightly larger
+// back-faced gold copy, which leaves a gold edge around the silhouette.
+const GOLD_OUTLINE = new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.BackSide });
+function makeSorcerer(robeHex, skinHex, hairHex) {
+  const f = new THREE.Group();
+  const robe = new THREE.MeshStandardMaterial({ color: robeHex, roughness: 0.6 });
+  const skin = new THREE.MeshStandardMaterial({ color: skinHex, roughness: 0.7 });
+  const hair = new THREE.MeshStandardMaterial({ color: hairHex, roughness: 0.5 });
+  const part = (geo, m, x, y, z, rz = 0) => {
+    const body = new THREE.Mesh(geo, m);
+    const edge = new THREE.Mesh(geo, GOLD_OUTLINE);
+    body.position.set(x, y, z); edge.position.set(x, y, z);
+    body.rotation.z = rz; edge.rotation.z = rz;
+    edge.scale.setScalar(1.16);
+    f.add(edge); f.add(body);
+  };
+  part(new THREE.CylinderGeometry(0.42, 0.62, 1.9, 12), robe, 0, 1.6, 0);          // robe
+  part(new THREE.SphereGeometry(0.4, 16, 12), skin, 0, 2.85, 0);                  // head
+  part(new THREE.BoxGeometry(0.9, 0.3, 0.6), hair, 0, 3.15, -0.02);              // hair
+  part(new THREE.BoxGeometry(0.26, 1.5, 0.26), robe, -0.62, 1.55, 0.1, 0.25);    // left arm
+  part(new THREE.BoxGeometry(0.26, 1.5, 0.26), robe, 0.62, 1.55, 0.1, -0.25);    // right arm
+  part(new THREE.BoxGeometry(0.32, 1.4, 0.32), robe, -0.22, 0.45, 0);            // left leg
+  part(new THREE.BoxGeometry(0.32, 1.4, 0.32), robe, 0.22, 0.45, 0);             // right leg
+  return f;
+}
+
+// ----- Sector 0: Jujutsu -----
+function buildJujutsuSector(g) {
+  // Domain expansion: a solid indigo dome with gold barrier lines, and a gold wire shell over it
+  const bTex = barrierTex();
+  bTex.repeat.set(5, 2); bTex.wrapS = bTex.wrapT = THREE.RepeatWrapping;
+  const domeMat = new THREE.MeshStandardMaterial({
+    color: 0x3b0764, emissive: 0x3b0764, emissiveIntensity: 0.5,
+    map: bTex, emissiveMap: bTex,
+    transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false, roughness: 0.2
+  });
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(ZONE_R, 64, 32, Math.PI, SECTOR, 0, Math.PI / 2), domeMat));
+  const wireMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, wireframe: true, transparent: true, opacity: 0.22, depthWrite: false });
+  const wire = new THREE.Mesh(new THREE.SphereGeometry(ZONE_R * 0.995, 36, 18, Math.PI, SECTOR, 0, Math.PI / 2), wireMat);
+  g.add(wire);
+
+  // A big purple moon inside the dome, with a gold halo ring
+  const mp = pt(0, 40);
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(6, 32, 24), new THREE.MeshBasicMaterial({ color: 0xe9d5ff, fog: false }));
+  moon.position.set(mp.x, 38, mp.z);
+  g.add(moon);
+  const halo = new THREE.Mesh(new THREE.RingGeometry(7.2, 8.2, 64), new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.6, fog: false }));
+  halo.position.copy(moon.position);
+  halo.rotation.y = Math.atan2(-mp.x, -mp.z);
+  g.add(halo);
+
+  // Cursed energy: purple motes spiralling up through the sector
+  const N = 260;
+  const motePos = new Float32Array(N * 3);
+  const moteData = [];
+  for (let k = 0; k < N; k++) {
+    moteData.push({ a: (k * 0.6180339 % 1) * SECTOR, r: 4 + (k * 0.7548776 % 1) * 44, y: (k * 0.3819660 % 1) * 30, s: 0.4 + (k % 5) * 0.12 });
+  }
+  const moteGeo = new THREE.BufferGeometry();
+  moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+  const motes = new THREE.Points(moteGeo, new THREE.PointsMaterial({
+    color: 0xd8b4fe, size: 1.1, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending
+  }));
+  g.add(motes);
+  addZoneAnim(g, (t, dt) => {
+    for (let k = 0; k < N; k++) {
+      const m = moteData[k];
+      const y = (m.y + t / 1000 * m.s) % 30;
+      const a = m.a + t / 9000 * (1 + (k % 3) * 0.3);
+      motePos[k * 3] = Math.cos(a) * m.r;
+      motePos[k * 3 + 1] = 1 + y;
+      motePos[k * 3 + 2] = -Math.sin(a) * m.r;
+    }
+    moteGeo.attributes.position.needsUpdate = true;
+  });
+
+  // Domain name sign on both sides, facing the middle of the zone
+  const sp = pt(0, 24);
+  const dsign = signPlane(signTex('DOMAIN EXPANSION', { bg: '#1e1b4b', fg: '#fef08a', accent: '#facc15' }), 18, 3.5);
+  dsign.position.set(sp.x, 13, sp.z);
+  dsign.rotation.y = Math.atan2(-sp.x, -sp.z);
+  g.add(dsign);
+  const dback = dsign.clone();
+  dback.rotation.y += Math.PI;
+  g.add(dback);
+
+  // Infinity sign: a glowing gold tube in the shape of a lemniscate
+  const ip = [];
+  for (let i = 0; i <= 120; i++) {
+    const t = i / 120 * Math.PI * 2;
+    const d = 1 + Math.sin(t) * Math.sin(t);
+    ip.push(new THREE.Vector3(3.2 * Math.cos(t) / d, 1.6 * Math.sin(t) * Math.cos(t) / d, 0));
+  }
+  const infMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 1.2, roughness: 0.3 });
+  const inf = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ip, true), 160, 0.3, 8, true), infMat);
+  inf.position.set(sp.x, 22, sp.z);
+  inf.scale.setScalar(1.5);
+  inf.rotation.y = Math.atan2(-sp.x, -sp.z);
+  g.add(inf);
+  addZoneAnim(g, t => { inf.rotation.z = Math.sin(t / 2600) * 0.12; });
+
+  // Expanding gold rings across the sector floor
+  for (let k = 0; k < 3; k++) {
+    const rm = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1, 1.35, 64, 1, 0, SECTOR), rm);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.12;
+    g.add(ring);
+    addZoneAnim(g, t => {
+      const p = ((t / 7000) + k / 3) % 1;
+      ring.scale.setScalar(1 + p * (ZONE_R * 0.95));
+      rm.opacity = 0.75 * (1 - p);
+    });
+  }
+
+  // Torii gates (solid posts)
+  [pt(0, 20, 0.3), pt(0, 34, 0.7)].forEach(p => {
+    const gate = new THREE.Group();
+    gate.position.set(p.x, 0, p.z);
+    gate.rotation.y = Math.atan2(p.x, p.z);
+    const red = 0xb91c1c;
+    gate.add(mk(new THREE.BoxGeometry(0.9, 8, 0.9), mat(red), -4.2, 4, 0));
+    gate.add(mk(new THREE.BoxGeometry(0.9, 8, 0.9), mat(red), 4.2, 4, 0));
+    gate.add(mk(new THREE.BoxGeometry(11, 1, 1.2), mat(0x7f1d1d), 0, 8.4, 0));
+    gate.add(mk(new THREE.BoxGeometry(9.4, 0.7, 0.9), mat(red), 0, 6.8, 0));
+    g.add(gate);
+    const ox = Math.cos(gate.rotation.y) * 4.2, oz = -Math.sin(gate.rotation.y) * 4.2;
+    solid(g, p.x + ox, p.z + oz, 0.5, 8);
+    solid(g, p.x - ox, p.z - oz, 0.5, 8);
+  });
+
+  // Gold-outlined sorcerers, large, standing around the sector and swaying
+  [[0.25, 17], [0.5, 22], [0.75, 17], [0.38, 33], [0.62, 33]].forEach(([f, r], i) => {
+    const p = pt(0, r, f);
+    const fig = makeSorcerer([0x1f2937, 0x312e81, 0x3f1d38, 0x1f2937, 0x0f172a][i], 0xf1c9a5, [0x0f172a, 0x1e1b4b, 0x27272a, 0x0f172a, 0x18181b][i]);
+    fig.position.set(p.x, 0, p.z);
+    fig.scale.setScalar(2.2);
+    fig.rotation.y = Math.atan2(-p.x, -p.z);
+    g.add(fig);
+    solid(g, p.x, p.z, 0.9, 6.8);
+    addZoneAnim(g, t => { fig.rotation.z = Math.sin(t / 1800 + i) * 0.03; });
+  });
+
+  // Gold slash arcs in the air near the sorcerers, slowly fading in and out
+  const slashMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  for (let k = 0; k < 4; k++) {
+    const p = pt(0, 28, 0.15 + k * 0.23);
+    const slash = new THREE.Mesh(new THREE.TorusGeometry(5, 0.15, 6, 40, 1.1), slashMat);
+    slash.position.set(p.x, 6 + (k % 2) * 3, p.z);
+    slash.rotation.y = Math.atan2(-p.x, -p.z) + k;
+    slash.rotation.z = 0.5;
+    g.add(slash);
+    addZoneAnim(g, t => {
+      const q = ((t / 4000) + k / 4) % 1;
+      slashMat.opacity = 0.9 * Math.sin(q * Math.PI);
+    });
+  }
+
+  // Talisman stakes around a ritual circle
+  const talTex = canvasTex(128, 256, (c, w, h) => {
+    c.fillStyle = '#f8fafc';
+    c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#dc2626';
+    c.lineWidth = 8;
+    c.strokeRect(10, 10, w - 20, h - 20);
+    c.beginPath();
+    for (let y = 50; y < h - 40; y += 30) { c.moveTo(30, y); c.lineTo(w - 30, y + 14); }
+    c.stroke();
+  });
+  const talMat = new THREE.MeshStandardMaterial({ map: talTex, side: THREE.DoubleSide, roughness: 0.8 });
+  const ritual = pt(0, 11);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const x = ritual.x + Math.cos(a) * 3.2, z = ritual.z + Math.sin(a) * 3.2;
+    g.add(mk(new THREE.CylinderGeometry(0.1, 0.1, 3.6, 6), mat(0x78350f), x, 1.8, z));
+    const tal = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2.2), talMat);
+    tal.position.set(x, 3.2, z);
+    tal.rotation.y = a + Math.PI / 2;
+    g.add(tal);
+    addZoneAnim(g, t => { tal.rotation.z = Math.sin(t / 1300 + i) * 0.08; });
+  }
+
+  // Floating cursed stones and drifting cursed orbs (above head height, not solid)
+  const stoneMat = mat(0x3b0764, { roughness: 0.7 });
+  for (let k = 0; k < 8; k++) {
+    const f = 0.08 + ((k * 0.37) % 0.84);
+    const r = 16 + ((k * 11) % 26);
+    const p = pt(0, r, f);
+    const y0 = 9 + (k % 4) * 2.5;
+    const st = mk(new THREE.DodecahedronGeometry(1.6 + (k % 3) * 0.4, 0), stoneMat, p.x, y0, p.z);
+    g.add(st);
+    addZoneAnim(g, t => { st.position.y = y0 + Math.sin(t / 1400 + k) * 0.9; st.rotation.y = t / 2200 + k; });
+  }
+  const orbMat = new THREE.MeshStandardMaterial({ color: 0x7e22ce, emissive: 0xa855f7, emissiveIntensity: 1.1, roughness: 0.3 });
+  for (let i = 0; i < 10; i++) {
+    const q = pt(0, 10 + i * 4.5, 0.2 + ((i * 0.27) % 0.6));
+    const oy = 5 + (i % 3) * 2;
+    const orb = mk(new THREE.SphereGeometry(0.7, 16, 12), orbMat, q.x, oy, q.z);
+    g.add(orb);
+    addZoneAnim(g, t => { orb.position.y = oy + Math.sin(t / 1100 + i * 2) * 0.8; });
+  }
+}
+
+// ----- Sector 1: Rubik's Cube -----
+function buildRubikSector(g) {
+  const rc = [0xef4444, 0xf97316, 0xfacc15, 0x22c55e, 0x3b82f6, 0xf8fafc];
+
+  // A giant 3x3x3 cube that turns slowly (solid, raised off the ground)
+  const c = pt(1, 30);
+  const cube = new THREE.Group();
+  cube.position.set(c.x, 5, c.z);
+  for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) {
+    const col = rc[((x + 1) + 3 * (y + 1) + 9 * (z + 1)) % rc.length];
+    cube.add(mk(new THREE.BoxGeometry(2.5, 2.5, 2.5), mat(col, { roughness: 0.4 }), x * 2.7, y * 2.7, z * 2.7));
+  }
+  g.add(cube);
+  addZoneAnim(g, t => { cube.rotation.y = t / 4000; cube.rotation.x = Math.sin(t / 5000) * 0.15; });
+  solid(g, c.x, c.z, 3.9, 8.9);
+
+  // Cube towers, each stacked from cubelets (solid)
+  [0.2, 0.5, 0.8].forEach((f, i) => {
+    const p = pt(1, 50, f);
+    for (let k = 0; k < 6; k++) {
+      g.add(mk(new THREE.BoxGeometry(2.2, 2.2, 2.2), mat(rc[(i * 2 + k) % rc.length], { roughness: 0.4 }), p.x, 1.1 + k * 2.2, p.z));
+    }
+    solid(g, p.x, p.z, 1.1, 13.2);
+  });
+
+  // Scattered loose cubes, some hovering (solid only when on the ground)
+  for (let k = 0; k < 18; k++) {
+    const f = 0.06 + ((k * 0.31) % 0.88);
+    const r = 6 + ((k * 7) % 44);
+    const p = pt(1, r, f);
+    const s = 0.8 + (k % 3) * 0.4;
+    const cubeM = mk(new THREE.BoxGeometry(s, s, s), mat(rc[k % rc.length], { roughness: 0.4 }), p.x, s / 2, p.z);
+    g.add(cubeM);
+    if (k % 3 === 0) {
+      const hy = 9 + (k % 4) * 2;
+      cubeM.position.y = hy;
+      addZoneAnim(g, t => { cubeM.rotation.x = t / 1600 + k; cubeM.rotation.y = t / 1900; cubeM.position.y = hy + Math.sin(t / 1200 + k) * 0.6; });
+    } else {
+      solid(g, p.x, p.z, s / 2, s);
+    }
+  }
+}
+
+// ----- Sector 2: Minecraft -----
+// Voxel hills: columns are one or two blocks (2 or 4 units) tall. One-block hills can be walked up;
+// two-block hills are walls you jump onto from the top.
+function buildMinecraftSector(g) {
+  const blockGeo = new THREE.BoxGeometry(4, 2, 4);
+  const grassTop = new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.95 });
+  const dirt = new THREE.MeshStandardMaterial({ color: 0x78543a, roughness: 0.95 });
+  const topFaces = [dirt, dirt, grassTop, dirt, dirt, dirt];
+  const dirtFaces = [dirt, dirt, dirt, dirt, dirt, dirt];
+  for (let r = 8; r <= 56; r += 4) {
+    const n = Math.max(3, Math.round((r * SECTOR) / 4));
+    for (let k = 0; k < n; k++) {
+      const f = (k + 0.5) / n;
+      const p = pt(2, r, f);
+      const layers = 1 + (Math.sin(r * 0.21 + f * 9) > 0.35 ? 1 : 0);
+      for (let l = 0; l < layers; l++) {
+        const last = l === layers - 1;
+        const m = new THREE.Mesh(blockGeo, last ? topFaces : dirtFaces);
+        m.position.set(p.x, 1 + l * 2, p.z);
+        g.add(m);
+      }
+      solid(g, p.x, p.z, 2, layers * 2);
+    }
+  }
+
+  // Blocky trees: a solid trunk, leaves above
+  for (let k = 0; k < 8; k++) {
+    const f = 0.1 + ((k * 0.29) % 0.8);
+    const r = 14 + ((k * 9) % 36);
+    const p = pt(2, r, f);
+    g.add(blockMesh(1.2, 4, 1.2, 0x6b4a2b, p.x, 2, p.z));
+    g.add(blockMesh(4.4, 2.8, 4.4, 0x3f6212, p.x, 5, p.z));
+    g.add(blockMesh(2.8, 1.8, 2.8, 0x4d7c0f, p.x, 7, p.z));
+    solid(g, p.x, p.z, 0.6, 4);
+  }
+
+  // Stone ruins (solid)
+  [[0.25, 24], [0.25, 28], [0.75, 24], [0.75, 28], [0.5, 40]].forEach(([f, r], i) => {
+    const p = pt(2, r, f);
+    const h = 4 - (i % 2) * 2;
+    g.add(blockMesh(2, h, 2, 0x78716c, p.x, h / 2 + 0.0, p.z));
+    solid(g, p.x, p.z, 1, h);
+  });
+}
+
+// Every solid box in every zone, in world coordinates
+let solidsCache = null;   // rebuilt whenever the zones change (see refreshZones)
+function zoneSolidsList() {
+  if (solidsCache) return solidsCache;
+  const out = [];
+  for (const g of zoneGroups.values()) {
+    for (const s of g.userData.solids) out.push({ x: s.x + g.position.x, z: s.z + g.position.z, hw: s.hw, top: s.top });
+  }
+  solidsCache = out;
+  return out;
+}
+
+// Height of the highest block under the player that can be stood on (or 0 for the ground)
+function zoneGroundAt(x, z, y) {
+  let top = 0;
+  for (const s of zoneSolidsList()) {
+    if (s.top > y + STEP_UP) continue;
+    if (Math.abs(x - s.x) < s.hw + 0.5 && Math.abs(z - s.z) < s.hw + 0.5) top = Math.max(top, s.top);
+  }
+  return top;
+}
+
+// Push the player out of blocks they are beside (and not standing on or stepping onto)
+function zoneCollide() {
+  const px = player.position.x, pz = player.position.z, y = player.position.y;
+  for (const s of zoneSolidsList()) {
+    if (s.top <= y + STEP_UP) continue;          // walkable: stand on it or step onto it
+    if (y > s.top - 0.3) continue;               // above it
+    const dx = px - s.x, dz = pz - s.z;
+    const lim = s.hw + 0.5;
+    if (Math.abs(dx) < lim && Math.abs(dz) < lim) {
+      const ox = lim - Math.abs(dx), oz = lim - Math.abs(dz);
+      if (ox < oz) player.position.x = s.x + Math.sign(dx || 1) * lim;
+      else player.position.z = s.z + Math.sign(dz || 1) * lim;
+    }
+  }
+}
+
+// Violet sky while the player stands inside the Jujutsu sector of a zone
+function zoneSkyCheck() {
+  let inside = false;
+  if (zone === 'surface') {
+    for (const z of allZones()) {
+      const dx = player.position.x - z.x, dz = player.position.z - z.z;
+      if (Math.hypot(dx, dz) > ZONE_R) continue;
+      let a = Math.atan2(-dz, dx);
+      if (a < 0) a += 2 * Math.PI;
+      if (a < SECTOR) { inside = true; break; }
+    }
+  }
+  if (inside) {
+    scene.background.set(JJK_SKY);
+    scene.fog.color.set(JJK_FOG);
+    scene.fog.near = 30;
+    scene.fog.far = 220;
+  } else if (skyInZone) {
+    applySky();
+  }
+  skyInZone = inside;
+}
+
+function makeAlooZone(z) {
+  const g = new THREE.Group();
+  g.position.set(z.x, 0, z.z);
+  g.userData.solids = [];
+
+  // Floors: one textured wedge per sector
+  const tex = [zoneTex(jujutsuTex(), 4), zoneTex(rubikTex(), 8), zoneTex(minecraftTex(), 12)];
+  for (let i = 0; i < 3; i++) {
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(ZONE_R, 64, i * SECTOR, SECTOR), new THREE.MeshStandardMaterial({ map: tex[i], roughness: 0.9 }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = 0.03;
+    g.add(floor);
+  }
+  buildJujutsuSector(g);
+  buildRubikSector(g);
+  buildMinecraftSector(g);
+
+  // Pedestal and the Jumpy Aloo in the middle, bouncing
+  g.add(mk(new THREE.CylinderGeometry(3, 3.4, 1, 24), mat(0x57534e, { roughness: 0.9 }), 0, 0.5, 0));
+  solid(g, 0, 0, 3, 1);
+  const aloo = makePotato();
+  aloo.position.set(0, 2.6, 0);
+  g.add(aloo);
+  addZoneAnim(g, t => {
+    aloo.position.y = 2.6 + Math.abs(Math.sin(t / 380)) * 0.7;
+    aloo.rotation.y = t / 1200;
+  });
+
+  const sign = signPlane(signTex('JUMPY ALOO ZONE', { bg: '#422006', fg: '#fef3c7', accent: '#facc15' }), 8, 2);
+  sign.position.set(0, 9, 0);
+  g.add(sign);
+  const signBack = sign.clone();
+  signBack.rotation.y = Math.PI;
+  g.add(signBack);
+  return g;
+}
+
+function refreshZones() {
+  solidsCache = null;
+  const list = allZones();
+  const keep = new Set(list.map(z => z.zid));
+  for (const [zid, g] of zoneGroups) {
+    if (!keep.has(zid) || !g.parent) {
+      if (g.parent) scene.remove(g);
+      zoneGroups.delete(zid);
+    }
+  }
+  list.forEach(z => {
+    if (!zoneGroups.has(z.zid)) {
+      const g = makeAlooZone(z);
+      zoneGroups.set(z.zid, g);
+      scene.add(g);
+    }
+  });
+}
+
+function addLobbyZone(z) {
+  if (!lobbyZones.some(q => q.zid === z.zid)) lobbyZones.push(z);
+  refreshZones();
+}
+
 buildWorld();
 buildSwatches();
 applySky();
 setBackpack(!isTouch);
 initMpUI();
+initV4();
 refreshAll(false);
 checkPortalUnlock();
 checkUnderUnlock();
